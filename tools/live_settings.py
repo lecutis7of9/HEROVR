@@ -651,7 +651,7 @@ SETTINGS = {
                      "no restart needed"),
     # HERO VR 0.0.83 SLINGSHOT (include/spidy/slingshot.hpp): both grips pulled back on the ground hold the game's own Slingshot
     # Launch input (L2 + X). Wrist row SLINGSHOT (VR SETTINGS > BODY AND VIEW). Live; kept in live.txt.
-    'slingshot': ((0, 1), 'SpidySlingshot', "SLINGSHOT {} (0 on, the default in 0.0.83 TEST 1: on the ground, hold both grips, pull both "
+    'slingshot': ((0, 1), 'SpidySlingshot', "SLINGSHOT {} (0 on, the default in 0.0.83: on the ground, hold both grips, pull both "
                   "hands back toward the chest, let go to launch with the game's own Slingshot Launch, L2 + X; 1 off) - live, no restart needed"),
     # HERO VR 0.0.83 SWING KICK (opt-in): while swinging with an enemy within 3 m, a held trigger holds the game's own melee button (X).
     'swing_kick': ((0, 1), 'SpidySwingKick', "SWING KICK {} (0 off, the default; 1 on: while swinging with an enemy within 3 m, hold a "

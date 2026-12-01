@@ -62,6 +62,9 @@ struct Config {
     // Version 0.0.62 BEACONS IN VISION (combat38 beaconsVision, ON by default): the sonar keeps bright
     // coloured pixels (the game's beacons, mission icons and markers drawn into the world) in colour.
     bool sonarBeacons = false;
+    // 0.0.83 DD SONAR TAP: the baton strike that started this sonar, in seconds on the steady clock (its rings restart then);
+    // <0 the sonar runs on the clock (DD SONAR ALWAYS).
+    double sonarStart = -1.0;
 };
 struct Limits {
     int lo, hi, step;
@@ -265,12 +268,14 @@ struct Toon {
     float on = 0, paint = 0, bands = 4, ink = 0; // ink 0 = OUTLINES OFF
     int stride = 1;                              // 1 or 2 pixels (CARTOON STRENGTH 50+)
     float sonar = 0;                             // Version 0.0.6 DAREDEVIL SONAR (1: on; 0.0.62: 2 with BEACONS IN VISION)
+    double sonarStart = -1.0;                    // 0.0.83: the tap that started it (steady clock s), <0 on the clock
 };
 inline Toon toon(const Config& c) {
     Toon t;
     if (c.on && c.sonar) {
         t.on = 1;
         t.sonar = c.sonarBeacons ? 2.f : 1.f;
+        t.sonarStart = c.sonarStart;
         return t;
     }
     if (!c.on || c.filter != animated90s)

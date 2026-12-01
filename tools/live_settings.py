@@ -389,7 +389,7 @@ SETTINGS = {
     'supersonic': ((0, 1), 'SpidySupersonic', 'SUPERSONIC {} (0 on; 1 off: in FLY MODE, both hands out and the left stick forward is a sonic boom dash, live)'),
     'supersonic_speed': ((0, 3), 'SpidySupersonicSpeed', 'SUPERSONIC SPEED {} (0 2x; 1 1.5x; 2 2.5x; 3 3x the FAST fly speed, live)'),
     # Version 0.0.6 (Update 39.0): one hero toggle at a time (turning one on turns the others off)
-    'daredevil': ((0, 1), 'SpidyDaredevil', 'DAREDEVIL ABILITIES {} (0 off; 1 on: a baton in each hand, the trigger throws it (strong aim assist, bounces to 2 more enemies within 5 m, always comes back), punches hit DAREDEVIL PUNCH times harder, sonar colours; no web of any kind; one hero at a time, EXPERIMENTAL, live)'),
+    'daredevil': ((0, 2), 'SpidyDaredevil', 'DAREDEVIL ABILITIES {} (0 off; 1 on with TAP sonar (0.0.83: sonar look for 2.5 s after a baton strike); 2 on with ALWAYS sonar (0.0.82); a baton in each hand, the trigger throws it (strong aim assist, bounces to 2 more enemies within 5 m, always comes back), punches hit DAREDEVIL PUNCH times harder, sonar colours; no web of any kind; one hero at a time, EXPERIMENTAL, live)'),
     'hulk': ((0, 1), 'SpidyHulk', 'HULK ABILITIES {} (0 off; 1 on: the charged jump (hold A) goes 4x as high and far, a punch knocks a normal enemy out, brutes take 2-3; no web of any kind; one hero at a time, EXPERIMENTAL, live)'),
     'daredevil_punch': ((0, 4), 'SpidyDaredevilPunch', 'DAREDEVIL PUNCH {} (0 3x; 1 1x; 2 2x; 3 4x; 4 5x a normal punch, live)'),
     # Version 0.0.62
@@ -649,6 +649,13 @@ SETTINGS = {
                      "0.0.82, plays as grip; "
                      "2 twohand: a grip tap on a surface places anchor A, the other hand's tap within 3 s places B) - live, "
                      "no restart needed"),
+    # HERO VR 0.0.83 SLINGSHOT (include/spidy/slingshot.hpp): both grips pulled back on the ground hold the game's own Slingshot
+    # Launch input (L2 + X). Wrist row SLINGSHOT (VR SETTINGS > BODY AND VIEW). Live; kept in live.txt.
+    'slingshot': ((0, 1), 'SpidySlingshot', "SLINGSHOT {} (0 on, the default in 0.0.83 TEST 1: on the ground, hold both grips, pull both "
+                  "hands back toward the chest, let go to launch with the game's own Slingshot Launch, L2 + X; 1 off) - live, no restart needed"),
+    # HERO VR 0.0.83 SWING KICK (opt-in): while swinging with an enemy within 3 m, a held trigger holds the game's own melee button (X).
+    'swing_kick': ((0, 1), 'SpidySwingKick', "SWING KICK {} (0 off, the default; 1 on: while swinging with an enemy within 3 m, hold a "
+                   "trigger to send the game's own melee button, X; the game decides what it does) - live, no restart needed"),
     'webline_hold_ms': ((150, 2000), 'SpidyWeblineHoldMs', "WEBLINE HOLD {} ms (WRISTS: how long both wrists stay together "
                         "before the Web Line is asked for; 400 the default) - live, no restart needed"),
     # HERO VR 0.0.82 SWING ASSIST (include/spidy/swing.hpp SwingConfig::maxRange / assistDegrees, game_swing::Settings v9)
@@ -883,6 +890,8 @@ CHOICE_NAMES = {'hud_hand': ('left', 'right'),
                 'prompt_layer': ('on', 'off'),  # HERO VR 0.0.78 cut21
                 'webline_gesture': ('on', 'off', 'anywhere'),  # HERO VR 0.0.79.1 web-mechanics test
                 'webline_mode': ('grip', 'wrists', 'twohand'),  # 0.0.82 WEBLINE MODES
+                'slingshot': ('on', 'off'),  # 0.0.83 SLINGSHOT
+                'swing_kick': ('off', 'on'),  # 0.0.83 SWING KICK
                 'swing_assist': ('on', 'off'),  # HERO VR 0.0.82 SWING ASSIST
                 'enemy_grip_split': ('off', 'on'),  # HERO VR 0.0.79.1 (t2145: opt-in)
                 'camera_hero': ('auto', 'camera', 'scanner', 'off'),  # HERO VR 79.9 CAMERA GESTURE
@@ -949,7 +958,7 @@ CHOICE_NAMES = {'hud_hand': ('left', 'right'),
                 'punch_sense': ('forgiving', 'max', '0.0.4', 'strict'),
                 'sfx_volume': ('100%', '75%', '50%', '25%', 'off'), 'supersonic': ('on', 'off'),
                 'supersonic_speed': ('2x', '1.5x', '2.5x', '3x'),
-                'daredevil': ('off', 'on'), 'hulk': ('off', 'on'), 'daredevil_punch': ('3x', '1x', '2x', '4x', '5x'),
+                'daredevil': ('off', 'on_tap', 'on_always'), 'hulk': ('off', 'on'), 'daredevil_punch': ('3x', '1x', '2x', '4x', '5x'),
                 'hit_indicator': ('off', 'on'), 'hand_flips': ('on', 'off'), 'lens_flares': ('game', 'off_in_vr'),
                 'sm1style': ('on', 'off'),  # 0.0.74 test 10 SM1STYLE
                 'vr_aa': ('ours', 'keep', 'smaa', 'game'), 'vr_textures': ('high', 'keep'),  # 0.0.76 VISUAL
@@ -1046,7 +1055,7 @@ CHOICES = {'hud_hand': {'left': 0, 'right': 1, 'l': 0, 'r': 1, '0': 0, '1': 1},
                           '0': 0, '1': 1, '2': 2, '3': 3, '4': 4},
            'supersonic': {'on': 0, 'off': 1, '0': 0, '1': 1},
            'supersonic_speed': {'2x': 0, '1.5x': 1, '2.5x': 2, '3x': 3, '2': 0, '1.5': 1, '2.5': 2, '3': 3, '0': 0, '1': 1},
-           'daredevil': {'off': 0, 'on': 1, '0': 0, '1': 1},
+           'daredevil': {'off': 0, 'on': 1, 'on_tap': 1, 'tap': 1, 'on_always': 2, 'always': 2, '0': 0, '1': 1, '2': 2},
            'hulk': {'off': 0, 'on': 1, '0': 0, '1': 1},
            'daredevil_punch': {'3x': 0, '1x': 1, '2x': 2, '4x': 3, '5x': 4, '3': 0, '1': 1, '2': 2, '4': 3, '5': 4},
            'hit_indicator': {'off': 0, 'on': 1, '0': 0, '1': 1},
@@ -1181,6 +1190,8 @@ CHOICES = {'hud_hand': {'left': 0, 'right': 1, 'l': 0, 'r': 1, '0': 0, '1': 1},
            'prompt_layer': {'on': 0, 'off': 1, '0': 0, '1': 1},  # HERO VR 0.0.78 cut21
            'webline_gesture': {'on': 0, 'off': 1, 'anywhere': 2, 'air': 2, '0': 0, '1': 1, '2': 2},  # 0.0.79.1
            'webline_mode': {'grip': 0, 'wrists': 1, 'twohand': 2, 'two_hand': 2, '0': 0, '1': 1, '2': 2},  # 0.0.82 WEBLINE MODES
+           'slingshot': {'on': 0, 'off': 1, '0': 0, '1': 1},  # 0.0.83 SLINGSHOT
+           'swing_kick': {'off': 0, 'on': 1, '0': 0, '1': 1},  # 0.0.83 SWING KICK
            'swing_assist': {'on': 0, 'off': 1, '0': 0, '1': 1},  # 0.0.82 SWING ASSIST
            'enemy_grip_split': {'off': 0, 'on': 1, '0': 0, '1': 1},  # 0.0.79.1 (t2145: opt-in)
            'camera_hero': {'auto': 0, 'camera': 1, 'scanner': 2, 'off': 3, '0': 0, '1': 1, '2': 2, '3': 3},  # 79.9 CAMERA GESTURE
@@ -1459,7 +1470,9 @@ PERSISTED = ('web_width', 'web_speed', 'aa', 'history', 'reach', 'monitor', 'sha
              'game_wall_anims',  # 79.6: the hologram's GAME WALL ANIMS (live), kept and applied at the next start
              'webline_marker',  # 79.10: the hologram's WEB LINE MARKER (live), ON the default, kept in live.txt
              'webline_gesture',  # 0.0.81: the hologram's WEBLINES (live), ON the default, kept in live.txt
-             'webline_mode')  # 0.0.82: the hologram's WEBLINE MODE (live), GRIP the default, kept in live.txt
+             'webline_mode',  # 0.0.82: the hologram's WEBLINE MODE (live), GRIP the default, kept in live.txt
+             'slingshot',  # 0.0.83: the hologram's SLINGSHOT (live), ON the default, kept in live.txt
+             'swing_kick')  # 0.0.83: the hologram's SWING KICK (live), OFF the default, kept in live.txt
 # Update 23: live.txt-only settings (no hologram control) also applied when a session starts, so they keep.
 START_ONLY = ('web_start', 'trail')  # Update 34.2: trail kept from live.txt
 # Update 37: every new live.txt setting applies at the start too (a file written before the launch
@@ -1570,7 +1583,9 @@ START_ONLY = START_ONLY + ('prompt_layer',)  # HERO VR 0.0.78 cut21: kept betwee
 START_ONLY = START_ONLY + ('webline_hold_ms',)  # 0.0.82 WEBLINE MODES: WRISTS' hold, kept between sessions
 # The mod's wrist_hud::Control numbers (include/spidy/wrist_hud.hpp) of the settings, and the
 # SpidyHudSettings selector that reads each back.
-CONTROL_KEYS = {4: 'web_width', 5: 'web_speed', 6: 'aa', 7: 'history', 8: 'reach', 9: 'monitor',
+CONTROL_KEYS = {2: 'swing_kick',  # 0.0.83: VR SETTINGS > BODY AND VIEW > SWING KICK (bit 2: the page buttons never set one), live, kept in live.txt
+                3: 'slingshot',  # 0.0.83: VR SETTINGS > BODY AND VIEW > SLINGSHOT (bit 3: the recalibrate press never sets one), live, kept in live.txt
+                4: 'web_width', 5: 'web_speed', 6: 'aa', 7: 'history', 8: 'reach', 9: 'monitor',
                 10: 'supersample', 11: 'sharpen', 12: 'reticles', 13: 'hud_height', 14: 'hud_scale',
                 15: 'hud_text', 16: 'hud_theme', 17: 'hud_text_color', 18: 'web_style', 19: 'web_color',
                 20: 'music_track', 27: 'music_volume', 28: 'music_visualizer',
@@ -1587,7 +1602,7 @@ SELECTOR = {'web_width': 0, 'web_speed': 0, 'aa': 1, 'history': 1, 'reach': 1, '
             'sharpen': 4, 'reticles': 4, 'hud_height': 5, 'hud_scale': 5, 'hud_text': 5, 'hud_theme': 5,
             'hud_text_color': 5, 'web_style': 6, **{key: 6 for key in WEB_COLOR_KEYS},
             'music_volume': 7, 'music_visualizer': 7, 'music_track': 7, 'lens_flares': 10,
-            'mirror_view': 10, 'vr_jitter': 10, 'game_wall_anims': 10, 'webline_marker': 10, 'webline_gesture': 10, 'webline_mode': 10}
+            'mirror_view': 10, 'vr_jitter': 10, 'game_wall_anims': 10, 'webline_marker': 10, 'webline_gesture': 10, 'webline_mode': 10, 'slingshot': 10, 'swing_kick': 10}
 CHANGED_SELECTOR = 3
 MARKER = 1 << 30
 SUPERSAMPLES = (100, 200)
@@ -1617,7 +1632,9 @@ def decode_hud_settings(selector, code):
                 'game_wall_anims': ('off', 'on')[code >> 5 & 1],  # 79.6: GAME WALL ANIMS (bit 5)
                 'webline_marker': ('on', 'off')[code >> 6 & 1],  # 79.10: WEB LINE MARKER (bit 6, 0 on)
                 'webline_gesture': ('on', 'off')[code >> 7 & 1],  # 0.0.81: WEBLINES (bit 7, 1 off)
-                'webline_mode': ('grip', 'wrists', 'twohand')[min(code >> 8 & 3, 2)]}  # 0.0.82: WEBLINE MODE (bits 8-9)
+                'webline_mode': ('grip', 'wrists', 'twohand')[min(code >> 8 & 3, 2)],  # 0.0.82: WEBLINE MODE (bits 8-9)
+                'slingshot': ('on', 'off')[code >> 10 & 1],
+                'swing_kick': ('off', 'on')[code >> 11 & 1]}  # 0.0.83: SLINGSHOT (bit 10, 1 off), SWING KICK (bit 11, 1 on)
     if selector == CHANGED_SELECTOR:
         changed = {CONTROL_KEYS[bit]: True for bit in CONTROL_KEYS if code >> bit & 1}
         if changed.pop('web_color', None):

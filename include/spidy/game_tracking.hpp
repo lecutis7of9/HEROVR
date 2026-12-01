@@ -431,6 +431,12 @@ class GameTrackingRig {
         handFlips_ = on;
     }
     bool handFlipsOn() const { return handFlips_; }
+    // HERO VR 0.0.83 COMBAT FLIPS (flip_gates.hpp): in combat (an enemy within 15 m) the arms add nothing to a flip, the left
+    // stick's flips stay. Set every frame; reset() keeps it. And FLIGHT FLIPS: how many frames a fast arm swing added to a flip
+    // while flying / was held back in combat (the session report's one line).
+    void combatNear(bool near) { combatNear_ = near; }
+    uint32_t flyArmFlipFrames() const { return flyArmFlipFrames_; }
+    uint32_t combatArmBlockFrames() const { return combatArmBlockFrames_; }
     // The swing's flight for the next update: its velocity and its webs' pull.
     void flight(RealisticFlight sample) {
         flight_ = sample;
@@ -472,6 +478,8 @@ class GameTrackingRig {
     RealisticFlip automatic_{};
     AutomaticHandMotion automaticHands_{};
     bool handFlips_ = true; // Version 0.0.62 HAND FLIPS
+    bool combatNear_{};
+    uint32_t flyArmFlipFrames_{}, combatArmBlockFrames_{};
     bool automaticStickReady_{}, automaticBrakeHeld_{}, automaticBrakeFromAir_{};
     Rig rig_{};
     FlipMotion flip_{};

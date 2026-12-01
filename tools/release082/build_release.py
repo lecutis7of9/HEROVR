@@ -102,7 +102,8 @@ def build(previous, mod, exe, output, old_manifest):
         with zipfile.ZipFile(mod) as package:
             prefix = entries_with_root(package, "build/windows-ninja/spidy_stereo_probe.dll")
             overlay_zip(package, stage, prefix,
-                        include=("build/windows-ninja/", "python/", "docs/licenses/"))
+                        include=("build/windows-ninja/", "python/", "docs/licenses/",
+                                 "BUILD-MANIFEST.txt", "BUILD-ID.txt")) # 0.0.83: the build check's own files ship too
 
         built_launcher = stage / "tools/launcher/SM2VRLauncher.exe"
         built_launcher.parent.mkdir(parents=True, exist_ok=True)

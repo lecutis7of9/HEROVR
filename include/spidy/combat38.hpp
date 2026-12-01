@@ -374,8 +374,8 @@ inline constexpr OptionInfo optionInfo[options] = {
      {"2X", "1.5X", "2.5X", "3X", nullptr}},
     // Version 0.0.6 (Update 39.0) DAREDEVIL / HULK ABILITIES: OFF by default (experimental); turning one
     // on turns the other heroes off (heroOnly). DAREDEVIL PUNCH: 3X (0) the default, live.
-    {"daredevil", "DAREDEVIL ABILITIES", "DAREDEVIL", "ON: thrown batons, harder punches and sonar sight, no webs, no restart.",
-     2, {"OFF", "ON", nullptr, nullptr}},
+    {"daredevil", "DAREDEVIL ABILITIES", "DAREDEVIL", "ON: batons, harder punches, sonar on baton taps, no webs, no restart.",
+     3, {"OFF", "ON TAP", "ON ALWAYS", nullptr}},
     {"hulk", "HULK ABILITIES", "HULK", "ON: a 4x charged jump and one-punch knockouts, no webs, no restart.",
      2, {"OFF", "ON", nullptr, nullptr}},
     {"daredevil_punch", "DAREDEVIL PUNCH", "DDPUNCH", "How many normal punches each DAREDEVIL punch hits like, live.",

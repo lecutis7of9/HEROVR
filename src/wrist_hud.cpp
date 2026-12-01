@@ -710,6 +710,10 @@ const char* labelOf(Control c) {
         return "WEBLINES";
     case Control::weblineMode:
         return "WEBLINE MODE";
+    case Control::slingshot:
+        return "SLINGSHOT";
+    case Control::swingKick:
+        return "SWING KICK";
     case Control::flyMode:
         return "FLY MODE";
     case Control::flyVignette:
@@ -974,7 +978,7 @@ constexpr SectionDef powersSections[] = {
 constexpr SectionDef vrSections[] = {
     {"BODY AND VIEW", C::none, C::none, "", "", "SETTINGS", -1,
      {C::combatCrawlCap, C::combatWallTilt, C::combatHandFlips, C::npcFade, C::playOnMonitor, C::combatSpiderClimbOnly,
-      C::combatGameBody, C::bodyAnimations, C::gameWallAnims, C::weblineMarker, C::weblineGesture, C::weblineMode, C::combatCalibLook, C::combatWeaponCollision}}, // 79.10: + WEB LINE MARKER
+      C::combatGameBody, C::bodyAnimations, C::gameWallAnims, C::weblineMarker, C::weblineGesture, C::weblineMode, C::slingshot, C::swingKick, C::combatCalibLook, C::combatWeaponCollision}}, // 79.10: + WEB LINE MARKER
     {"WEBS", C::webStyle, C::webColor, "", "", nullptr, -1,
      {C::thickness, C::speed, C::webStyle, C::webColor, C::reticles, C::combatWebRope}},
     {"HOLOGRAM", C::hudHeight, C::hudScale, "", "", nullptr, -1,
@@ -2597,6 +2601,8 @@ std::string buttonValue(const View& view, Control c) {
            : c == Control::weblineMarker ? std::string(view.weblineMarker ? "ON" : "OFF")
            : c == Control::weblineGesture ? std::string(view.weblineGesture ? "ON" : "OFF")
            : c == Control::weblineMode ? std::string(view.weblineMode == 2 ? "TWO HAND" : "GRIP")
+           : c == Control::slingshot ? std::string(view.slingshot ? "ON" : "OFF")
+           : c == Control::swingKick ? std::string(view.swingKick ? "ON" : "OFF")
            : c == Control::flyMode      ? std::string(extras385::fly::speedName(view.flyMode))
            : c == Control::flyVignette  ? std::string(view.flyVignette ? "ON" : "OFF")
            : c == Control::flyRoll      ? std::string(extras385::fly::rollName(view.flyRoll))
@@ -3501,6 +3507,10 @@ const char* helpText(Control c) {
         return "ON: Web Line by WEBLINE MODE. OFF, the default: grips only swing.";
     case Control::weblineMode:
         return "GRIP holds and sweeps; TWO HAND taps one hand, then the other.";
+    case Control::slingshot:
+        return "ON: on the ground, hold both grips, pull both hands back, let go to launch.";
+    case Control::swingKick:
+        return "ON: swinging near a foe, the free hand's trigger sends the game's kick.";
     case Control::vrJitter:
         return "Each press: OFF > LOW > MED > FULL. OFF holds the eyes' TAA still (no far shake, rougher edges); FULL is the biggest sample walk (sharpest, far buildings may shake).";
     case Control::flyMode:
@@ -3895,6 +3905,10 @@ const char* shortName(Control c) {
         return "WEBLINES";
     case Control::weblineMode:
         return "WL MODE";
+    case Control::slingshot:
+        return "SLINGSHOT";
+    case Control::swingKick:
+        return "KICK";
     case Control::flyMode:
         return "FLY";
     case Control::flyVignette:
@@ -4627,6 +4641,12 @@ Menu::Result Menu::update(const Input& in, Settings& settings) {
                 break;
             case Control::weblineMode:
                 r.weblineMode = true;
+                break;
+            case Control::slingshot:
+                r.slingshot = true;
+                break;
+            case Control::swingKick:
+                r.swingKick = true;
                 break;
             case Control::flyMode:
                 r.flyMode = true;

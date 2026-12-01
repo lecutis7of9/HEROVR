@@ -113,7 +113,7 @@ V005_OPTIONS = (('hero_height', ('1.00X', '1.15X', '1.30X', '1.45X', '1.60X')), 
                 ('punch_sense', ('FORGIVING', 'MAX', '0.0.4', 'STRICT')), ('sfx_volume', ('100%', '75%', '50%', '25%', 'OFF')),
                 ('supersonic', ('ON', 'OFF')), ('supersonic_speed', ('2X', '1.5X', '2.5X', '3X')))
 # Version 0.0.6: options 45-47, in the V006 record.
-V006_OPTIONS = (('daredevil', ('OFF', 'ON')), ('hulk', ('OFF', 'ON')), ('daredevil_punch', ('3X', '1X', '2X', '4X', '5X')))
+V006_OPTIONS = (('daredevil', ('OFF', 'ON TAP', 'ON ALWAYS')), ('hulk', ('OFF', 'ON')), ('daredevil_punch', ('3X', '1X', '2X', '4X', '5X')))
 # Version 0.0.62: HIT INDICATOR, HAND FLIPS, LENS FLARES, PUNCH HITS, ENEMY TRACKING (the records keep
 # 0.0.6's layout: these are not in them; listed so the tables agree).
 V0062_OPTIONS = (('hit_indicator', ('OFF', 'ON')), ('hand_flips', ('ON', 'OFF')), ('lens_flares', ('GAME', 'OFF IN VR')),

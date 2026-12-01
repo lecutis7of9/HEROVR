@@ -97,6 +97,9 @@
 #include "spidy/webline_gesture.hpp" // 79.1 web-mechanics test: grip-stretch-release Web Line
 #include "spidy/webline_native.hpp"
 #include "spidy/webline_modes.hpp" // 0.0.82 WEBLINE MODES: WRISTS and TWO HAND (experimental test)
+#include "spidy/flip_gates083.hpp" // 0.0.83 FLIP GATES: combat arms off, fast arm swings flip in flight
+#include "spidy/dd_sonar083.hpp" // 0.0.83 DD SONAR TAP (test)
+#include "spidy/slingshot.hpp" // 0.0.83 SLINGSHOT (test): both grips pulled back on the ground -> the game's own L2 + X
 #include "spidy/arm_sprint.hpp" // HEROVR 79.1: left-stick + natural opposite-arm running
 #include "spidy/extras385.hpp"
 #include "spidy/gestures385.hpp"
@@ -837,14 +840,27 @@ std::atomic<uint32_t> colorCartoon{eye_color::Config{}.cartoon}, colorBands{eye_
 std::atomic<bool> colorOutlines{eye_color::Config{}.outlines}, toonNoted{false};
 uint32_t heroNow();
 uint32_t c38(uint32_t option); // Version 0.0.62 BEACONS IN VISION (colorWanted)
+// 0.0.83 DD SONAR TAP: the last baton strike on the steady clock (s, <0 none) and a kick for the colour block below.
+std::atomic<double> ddSonarStart{-1.0};
+std::atomic<bool> ddSonarKick{false};
+double steadySeconds() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+float ddSonarAgeNow() {
+    const double s = ddSonarStart.load();
+    return s < 0 ? -1.f : static_cast<float>(std::max(0.0, steadySeconds() - s));
+}
+bool ddSonarShown() { return heroNow() == hero_modes::daredevil && dd_sonar::visible(c38(combat38::daredevil), ddSonarAgeNow()); }
 eye_color::Config colorWanted() {
     eye_color::Config c;
     c.on = colorFxOn.load();
-    // Version 0.0.6 DAREDEVIL SONAR: on with DAREDEVIL ABILITIES, in place of the COLOR page's look.
-    if (heroNow() == hero_modes::daredevil) {
+    // Version 0.0.6 DAREDEVIL SONAR: on with DAREDEVIL ABILITIES, in place of the COLOR page's look. 0.0.83: ALWAYS (2) as
+    // before; TAP (1) only for 2.5 s after a baton strike, rings starting at the strike.
+    if (ddSonarShown()) {
         c.on = true;
         c.sonar = true;
         c.sonarBeacons = combat38::beaconsInVision(c38(combat38::beaconsVision)); // Version 0.0.62
+        c.sonarStart = dd_sonar::alwaysOn(c38(combat38::daredevil)) ? -1.0 : ddSonarStart.load();
     }
     c.filter = colorFilter.load();
     c.strength = colorStrength.load();
@@ -1002,7 +1018,7 @@ bool palmBlastOn() { return c38(combat38::palmBlast) == 0; }
 // Version 0.0.4 HERO ABILITIES (hero_modes.hpp): any hero but SPIDER-MAN has no web path at all.
 // Version 0.0.6: IRON MAN (shooterType 1), DAREDEVIL and HULK; only one on (heroOnly).
 uint32_t heroNow() {
-    return hero_modes::fromToggles(c38(combat38::shooterType) == repulsor::repulsor, c38(combat38::daredevil) == 1,
+    return hero_modes::fromToggles(c38(combat38::shooterType) == repulsor::repulsor, c38(combat38::daredevil) != 0, // 0.0.83: 1 TAP sonar, 2 ALWAYS sonar
                                    c38(combat38::hulk) == 1, c38(combat38::batman) == 1, c38(combat38::wolverine) == 1,
                                    c38(combat38::superman) == 1, c38(combat38::punisher) == 1, // Version 0.0.7
                                    c38(combat38::captainAmerica) == 1,                         // CAPTAIN AMERICA
@@ -1099,7 +1115,7 @@ extras385::double_health::Halver doubleHealthHalver; // the game thread's
 std::atomic<float> vanBoardShade{0.f}; // Version 0.0.73 test 3: the van's boarding blink (van072 CarryOut::shade)
 std::atomic<uint32_t> flyModeNow{0};       // extras385::fly::Speed
 // Update 38.5 FLY ROLL (extras385::fly::RollMode, 1 COMFORT), its speed (degrees a second) and AUTO LEVEL.
-std::atomic<uint32_t> flyRollNow{1}, flyRollSpeedNow{90};
+std::atomic<uint32_t> flyRollNow{extras385::fly::rollDefault}, flyRollSpeedNow{90}; // 0.0.83: OFF by default: the right stick TURNS while flying
 std::atomic<bool> flyAutoLevelNow{true};
 // 0.0.74 test 10 VAN NO FLIPS (vehicle_flips.hpp; live.txt van_no_flips): 0 ON (the default), 1 OFF.
 std::atomic<uint32_t> vanNoFlipsNow{0};
@@ -1522,6 +1538,10 @@ std::atomic<uint32_t> weblineGestureNow{spidy::webline_native::modeOff};
 // (both wrists together for webline_hold_ms), 2 twohand (one hand's grip tap places A, the other hand's tap places B).
 std::atomic<uint32_t> weblineModeNow{spidy::webline_modes::modeGrip};
 std::atomic<uint32_t> weblineHoldMsNow{spidy::webline_modes::holdMsDefault};
+// HERO VR 0.0.83 SLINGSHOT (slingshot.hpp, test): live.txt slingshot - 0 on (the default for this test), 1 off. Both grips held and
+// both hands pulled back on the ground hold the game's own Slingshot Launch input (L2, then X = the pad's A); letting go releases it.
+std::atomic<uint32_t> slingshotNow{0};
+std::atomic<uint32_t> swingKickNow{0}; // 0.0.83 SWING KICK: 0 OFF (the default), 1 ON (opt-in)
 // HERO VR 0.0.82 SWING ASSIST (game_swing::Settings v9): live.txt swing_anchor_range (metres a web press looks for a
 // surface, 140 the default, 100 before 0.0.82; air anchors stay at 100 m), swing_assist (0 on, the default; 1 off) and
 // swing_assist_deg (the near-miss cone, 10 the default): a press whose own ray finds nothing that holds snaps to a
@@ -2791,8 +2811,26 @@ DWORD runBody() {
         double twoDownAt[2]{};
         Vec3 twoStart[2]{};
         uint64_t wristsFires{}, twoHandFires{};
+        // 0.0.83 TWO HAND TIE: after A and B, the hands brought together (the retired WRISTS machine: 12 cm, a ring over webline_hold_ms) confirm it.
+        bool tieActive{};
+        float tieAge{};
+        Vec3 tieA{}, tieB{};
+        uint64_t tieStarts{}, tieFires{}, tieCancels{};
         webline_native::Pad weblinePad{};
         uint32_t weblineClaimed{};
+        // 0.0.83 SLINGSHOT: the gesture, the pad keys it holds (used once, like weblinePad), the grips it keeps from the swing, and the log.
+        slingshot::Gesture slingshotGesture;
+        dd_sonar::Tap ddSonarTap; // 0.0.83 DD SONAR TAP
+        slingshot::Output slingshotLast{};
+        bool slingshotPadAim{}, slingshotPadJump{};
+        uint32_t slingshotClaimed{};
+        bool swingKickPad{}, swingKickWas{};    // 0.0.83 SWING KICK: the pad X this frame / held last frame
+        uint32_t swingKickCount{}, swingKickPresses{};
+        double swingKickAt{};
+        uint64_t slingshotCharges{}, slingshotReleases{}, slingshotCancels{};
+        double slingshotStartedAt{};
+        float slingshotPeak{};
+        float slingshotHapticAt{};
         uint64_t weblineStarts{}, weblineCommits{}, weblineCancels{}, weblineLatched{};
         // 79.5: each hand's second-anchor marker while its gesture holds a grip (0 none, 1 valid green, 2 not valid red)
         // and the valid tick's edge; weblineCancelWhy counts the cancels by reason (webline_gesture::Reason).
@@ -5091,6 +5129,20 @@ DWORD runBody() {
                                     message(3, 0, (std::string("HEROVR WEBLINE MODE: ") + webline_modes::modeName(next)).c_str());
                                     consoleLine(std::string("0.0.82 WEBLINE MODE ") + webline_modes::modeName(next) + " from the hologram");
                                 }
+                                if (result.slingshot) { // 0.0.83 SLINGSHOT: the next press flips live.txt slingshot (0 on, 1 off)
+                                    const uint32_t next = slingshotNow.load() ? 0u : 1u;
+                                    slingshotNow = next;
+                                    wristChanged |= 1u << 3; // SpidyHudSettings 3 bit 3 (the recalibrate press never sets one), 10 bit 10
+                                    message(3, 0, next ? "HEROVR SLINGSHOT: OFF" : "HEROVR SLINGSHOT: ON");
+                                    consoleLine(std::string("0.0.83 SLINGSHOT ") + (next ? "OFF" : "ON") + " from the hologram");
+                                }
+                                if (result.swingKick) { // 0.0.83 SWING KICK: the next press flips live.txt swing_kick (0 off, 1 on)
+                                    const uint32_t next = swingKickNow.load() ? 0u : 1u;
+                                    swingKickNow = next;
+                                    wristChanged |= 1u << 2; // SpidyHudSettings 3 bit 2 (the page buttons never set one), 10 bit 11
+                                    message(3, 0, next ? "HEROVR SWING KICK: ON" : "HEROVR SWING KICK: OFF");
+                                    consoleLine(std::string("0.0.83 SWING KICK ") + (next ? "ON" : "OFF") + " from the hologram");
+                                }
                                 if (result.vrJitter) { // 79.2b (t2169): EYE JITTER, live; the launcher keeps it in live.txt
                                     // 79.4 (t2188): the next level (OFF > LOW > MED > FULL > OFF; the hidden e5d2746 goes to OFF).
                                     const uint32_t next = jitter_check::nextLevel(SpidyVrJitterLevelNow());
@@ -5893,6 +5945,44 @@ DWORD runBody() {
                     rig.wallTilt(c38(combat38::wallTilt)); // Update 38 WALL TILT
                     rig.wallLevel(wallViewNow.load() == 0); // HERO VR 0.0.77 CUT7 WALL VIEW
                     rig.handFlips(combat38::handFlipsOn(c38(combat38::handFlips))); // Version 0.0.62 HAND FLIPS
+                    { // 0.0.83 COMBAT FLIPS (an enemy within 15 m: the arms add nothing, stick flips stay) and FLIGHT log lines
+                        const float enemyNear = world_trace::nearestEnemyMetres();
+                        const bool combatNow = flip_gates::inCombat(grabEnemyCount, enemyNear);
+                        rig.combatNear(combatNow);
+                        static bool combatWas = false, flyWas = false;
+                        static double flySaid = -10;
+                        const double clock083 = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                        if (combatNow != combatWas && rig.handFlipsOn()) {
+                            combatWas = combatNow;
+                            char line[160];
+                            sprintf_s(line, "0.0.83 COMBAT FLIPS: arms %s (enemy %.0f m, limit %.0f m); stick flips unchanged [arm-blocked frames %u]",
+                                      combatNow ? "OFF" : "back ON", static_cast<double>(std::isfinite(enemyNear) ? enemyNear : -1.f),
+                                      static_cast<double>(flip_gates::combatFlipMetres), rig.combatArmBlockFrames());
+                            game_prompts::note(line);
+                            consoleLine(line);
+                        } else if (!rig.handFlipsOn()) {
+                            combatWas = combatNow;
+                        }
+                        const bool flyingNow083 = flyModeNow.load() != 0 && flyNow.flying != 0;
+                        if (flyingNow083 && (!flyWas || clock083 - flySaid >= 5)) {
+                            const bool starts = !flyWas;
+                            flyWas = true;
+                            flySaid = clock083;
+                            char line[220];
+                            sprintf_s(line, "0.0.83 FLIGHT %s: %s %.0f m/s top; right stick %s (FLY ROLL %s); arm flips %s (fast swings only) [arm-flip frames %u]",
+                                      starts ? "start" : "still flying", extras385::fly::speedName(flyModeNow.load()),
+                                      static_cast<double>(extras385::fly::speeds[std::min<uint32_t>(flyModeNow.load(), 3)]),
+                                      fly076::rolls(flyRollNow.load()) ? "ROLLS" : "TURNS", extras385::fly::rollName(flyRollNow.load()),
+                                      realisticFlips(values).enabled ? "ON" : "off (REALISTIC FLIPS is off)", rig.flyArmFlipFrames());
+                            game_prompts::note(line);
+                            consoleLine(line);
+                        } else if (!flyingNow083 && flyWas) {
+                            flyWas = false;
+                            char line[120];
+                            sprintf_s(line, "0.0.83 FLIGHT end [arm-flip frames %u]", rig.flyArmFlipFrames());
+                            game_prompts::note(line);
+                        }
+                    }
                     { // Update 38.5 FLY ROLL: the right stick's x rolls the view while flying (not turning);
                       // levels itself while hovering or landed. A mod-side view transform, not the game camera.
                         float rollAngle = 0;
@@ -5924,7 +6014,9 @@ DWORD runBody() {
                                                    flying076 ? swingState.velocity : Vec3{}, lookNow);
                                 near_clip::boost(fly076::levelView(rollMode) ? 0.f : fly076Frame.nearClip());
                                 rig.flyRollAxis(fly076Frame.axis());
-                                rig.flyRoll(flying076 && std::isfinite(a) ? a : 0.f, flying076);
+                                // 0.0.83 FLY TURN: the right stick's x turns the body (the walking snap / smooth turn) while flying;
+                                // only FLY ROLL COMFORT / FULL takes it for the roll instead (rolling is no longer the default).
+                                rig.flyRoll(flying076 && std::isfinite(a) ? a : 0.f, flying076 && fly076::rolls(rollMode));
                                 rig.flyControls(flying076, upright);
                                 {   // a line a second while rolled: the angle, the axis, the near plane
                                     static double rollSaid = -10; // seconds on the steady clock; -10: not said
@@ -7112,8 +7204,12 @@ DWORD runBody() {
                         weblineDriver.reset();
                         weblineMarks[0] = weblineMarks[1] = {};
                         weblineWasValid[0] = weblineWasValid[1] = false;
+                        tieActive = false;
                         weblinePad = {};
                         weblineClaimed = 0;
+                        slingshotGesture.reset();
+                        slingshotPadAim = slingshotPadJump = false;
+                        slingshotClaimed = 0;
                     }
                     if (swingStarted) {
                         game_swing::Command input;
@@ -7225,12 +7321,138 @@ DWORD runBody() {
                         // its line goes; the two anchors only gate the request. Lowest priority: a prompt's
                         // environment grip and an enemy grip claim the hand first; a prop or character under
                         // the aim is never an anchor; a hand whose web holds anything is occupied.
+                        // 0.0.83 SLINGSHOT (slingshot.hpp): the game has its own Slingshot Launch (hold L2 + X / Cross on the ground,
+                        // let go to launch). BOTH grips held and both hands pulled back toward the chest (after being held out in front)
+                        // hold that same input - the pad's LT then A, through the virtual pad like the Web Line's L2 - until a grip is let
+                        // go; the game plays its own slingshot, webs and animation. HERO VR's own webs are never used. A single grip, a
+                        // quick pair of grip taps and two-hand weblines are untouched: nothing is sent or claimed until the pull starts.
+                        {   // 0.0.83 SWING KICK (opt-in, default OFF): while swinging with an enemy within 3 m, a held trigger holds the
+                            // game's own melee button (the pad's X / Square); the game decides what that does in a swing. Never a custom move.
+                            const bool swinging = swingStarted && swingState.owned && swingState.qpc &&
+                                static_cast<int64_t>(swingState.qpc) > now.QuadPart - frequency.QuadPart / 10 &&
+                                (swingState.status == 1 || swingState.status == 2);
+                            const float enemyM = world_trace::nearestEnemyMetres();
+                            const bool near = std::isfinite(enemyM) && enemyM <= 3.f;
+                            const float trig = std::max(std::isfinite(frame.hands[0].trigger) ? frame.hands[0].trigger : 0.f,
+                                                        std::isfinite(frame.hands[1].trigger) ? frame.hands[1].trigger : 0.f);
+                            const bool want = swingKickNow.load() != 0 && swinging && near && trig > .6f && input.focused &&
+                                              mapping == game_pad::Mapping::gameplay && !calibrationInput && !padLayer.latched() &&
+                                              !phone.open() && !gadgetWheel.open() && heroNow() == hero_modes::spiderMan;
+                            swingKickPad = want;
+                            if (want != swingKickWas) {
+                                char note[200];
+                                if (want) {
+                                    ++swingKickPresses;
+                                    swingKickAt = weblineClock;
+                                    sprintf_s(note, "0.0.83 SWING KICK t=%.2f s #%u: START (swinging, enemy %.1f m, trigger %.2f) - the game's X sent",
+                                              weblineClock, swingKickPresses, enemyM, trig);
+                                } else {
+                                    sprintf_s(note, "0.0.83 SWING KICK t=%.2f s #%u: END after %.2f s (%s)", weblineClock, swingKickPresses,
+                                              weblineClock - swingKickAt, swinging ? (near ? "trigger let go" : "enemy out of 3 m") : "swing over");
+                                }
+                                game_prompts::note(note);
+                                consoleLine(note);
+                                swingKickWas = want;
+                            }
+                        }
+                        {
+                            slingshotClaimed = 0;
+                            slingshotPadAim = slingshotPadJump = false;
+                            const bool slingFresh = swingState.qpc &&
+                                static_cast<int64_t>(swingState.qpc) > now.QuadPart - frequency.QuadPart / 10 &&
+                                (swingState.status == 1 || swingState.status == 2);
+                            const bool slingGround = slingFresh && swingState.grounded != 0 && !swingState.owned &&
+                                swingState.wall == static_cast<uint32_t>(game_swing::Surface::none) &&
+                                !game_swing::airborne(swingState, now.QuadPart, frequency.QuadPart);
+                            const bool slingOk = slingshotNow.load() == 0 && sampleAim && input.focused &&
+                                slingGround && mapping == game_pad::Mapping::gameplay &&
+                                heroNow() == hero_modes::spiderMan && !calibrationInput &&
+                                !padLayer.latched() && !phone.open() && !gadgetWheel.open() &&
+                                !flyNow.flying && !webLineInput && c38(combat38::ropeGrab) != 1 &&
+                                !game_prompts::demand().any() &&
+                                !environmentGripFrame.claimed && !enemyGripFrame.claimed &&
+                                !grabWebs[0].on && !grabWebs[1].on && !ropes[0].on && !ropes[1].on &&
+                                !u37.holdsGrip[0] && !u37.holdsGrip[1] && !grabPhases[0] && !grabPhases[1];
+                            slingshot::Input si{};
+                            si.seconds = frame.seconds;
+                            si.enabled = slingOk;
+                            const bool handsOk = frame.hands[0].valid && frame.hands[1].valid &&
+                                validTrackedPose(frame.hands[0].grip) && validTrackedPose(frame.hands[1].grip) &&
+                                validTrackedPose(frame.head);
+                            si.tracked = handsOk;
+                            if (handsOk) {
+                                // The head's yaw direction (flat forward; looking steeply up or down, its up axis tips forward).
+                                const Vec3 fwd = frame.head.orientation.rotate({0, 0, -1});
+                                const Vec3 up = frame.head.orientation.rotate({0, 1, 0});
+                                Vec3 flat{fwd.x, 0, fwd.z};
+                                if (length(flat) < .35f) flat = fwd.y < 0 ? Vec3{up.x, 0, up.z} : Vec3{-up.x, 0, -up.z};
+                                if (length(flat) > .1f) {
+                                    flat = normalized(flat);
+                                    for (unsigned h = 0; h < 2; ++h) {
+                                        si.squeeze[h] = std::isfinite(frame.hands[h].squeeze) ? frame.hands[h].squeeze : 0.f;
+                                        si.forward[h] = dot(frame.hands[h].grip.position - frame.head.position, flat);
+                                    }
+                                } else {
+                                    si.tracked = false;
+                                }
+                            }
+                            if (!handsOk) // an untracked frame still sees the grips (so a claim can end)
+                                for (unsigned h = 0; h < 2; ++h)
+                                    si.squeeze[h] = std::isfinite(frame.hands[h].squeeze) ? frame.hands[h].squeeze : 0.f;
+                            const auto so = slingshotGesture.update(si);
+                            slingshotLast = so;
+                            if (so.claimed) slingshotClaimed = 3u;
+                            slingshotPadAim = so.aim;
+                            slingshotPadJump = so.jump;
+                            const auto slingNote = [&](const char* what, const char* extra) {
+                                char note[260];
+                                sprintf_s(note, "0.0.83 SLINGSHOT t=%.2f s #%llu: %s%s [pull %.2f m, peak %.2f, ground=%d, L2=%d X=%d]", weblineClock,
+                                          static_cast<unsigned long long>(slingshotCharges), what, extra, so.pull, slingshotPeak,
+                                          slingGround ? 1 : 0, so.aim ? 1 : 0, so.jump ? 1 : 0);
+                                game_prompts::note(note);
+                                consoleLine(note);
+                            };
+                            slingshotPeak = std::max(slingshotPeak, so.charge);
+                            if (so.started) {
+                                ++slingshotCharges;
+                                slingshotStartedAt = weblineClock;
+                                slingshotPeak = so.charge;
+                                slingNote("CHARGE START (L2 held, X follows in 0.1 s)", "");
+                            }
+                            if (so.charging) {
+                                slingshotHapticAt += std::isfinite(frame.seconds) ? std::clamp(frame.seconds, 0.f, .1f) : 0.f;
+                                const float amp = .12f + .7f * so.charge; // rising with the pull
+                                runtime.haptic(0, amp);
+                                runtime.haptic(1, amp);
+                                if (slingshotHapticAt >= 1.f) { // one line a second while it is held: the charge climbing
+                                    slingshotHapticAt = 0;
+                                    char extra[64];
+                                    sprintf_s(extra, " charge %.0f%%", so.charge * 100.f);
+                                    slingNote("charging", extra);
+                                }
+                            }
+                            if (so.released) {
+                                ++slingshotReleases;
+                                slingshotHapticAt = 0;
+                                char extra[200];
+                                sprintf_s(extra, " after %.2f s, peak charge %.0f%% - %s", weblineClock - slingshotStartedAt,
+                                          slingshotPeak * 100.f, slingshot::whyText(so.why));
+                                slingNote("RELEASE (L2 + X let go: the game launches)", extra);
+                                runtime.haptic(0, .5f);
+                                runtime.haptic(1, .5f);
+                            }
+                            if (so.cancelled) {
+                                ++slingshotCancels;
+                                slingNote("CANCEL (nothing sent)", (std::string(" - ") + slingshot::whyText(so.why)).c_str());
+                            }
+                        }
                         {
                             const uint32_t lineMode = weblineGestureNow.load();
                             const uint32_t wlMode = webline_modes::effectiveMode(weblineModeNow.load()); // 0.0.82 WEBLINE MODE (GRIP / TWO HAND)
                             webline_modes::TwoHandInput twoIn{};
                             const bool lineAir = game_swing::airborne(swingState, now.QuadPart, frequency.QuadPart);
                             const bool lineOn = sampleAim && input.focused &&
+                                !slingshotGesture.bothDown() && // 0.0.83: both grips held is the slingshot's pair, never a Web Line
                                 webline_native::allowed(lineMode, lineAir) &&
                                 mapping == game_pad::Mapping::gameplay &&
                                 heroNow() == hero_modes::spiderMan && !calibrationInput &&
@@ -7419,16 +7641,93 @@ DWORD runBody() {
                                     mark.point = to.a;
                                     lineActive = true; // the game's own aim stays primed (L2 held) while A waits
                                 }
-                                if (to.commit) {
-                                    lineCommit = true;
-                                    ++twoHandFires;
-                                    runtime.haptic(0, .55f);
-                                    runtime.haptic(1, .55f);
+                                if (to.placed && tieActive) { // a new shot while the tie waits: the old pair is dropped
+                                    tieActive = false;
+                                    ++tieCancels;
+                                    weblineWrists.reset();
+                                    wristsWasActive = false;
+                                    game_prompts::note("0.0.83 TWO HAND TIE: dropped - a new anchor was shot");
+                                    consoleLine("0.0.83 TWO HAND TIE: dropped - a new anchor was shot");
+                                }
+                                if (to.commit) { // 0.0.83: A and B are set; the web line waits for the TIE (the hands brought together)
+                                    tieActive = true;
+                                    tieAge = 0;
+                                    tieA = to.a;
+                                    tieB = to.b;
+                                    ++tieStarts;
+                                    weblineWrists.reset();
+                                    wristsWasActive = false;
+                                    runtime.haptic(0, .3f);
+                                    runtime.haptic(1, .3f);
                                     char note[240];
-                                    sprintf_s(note, "0.0.82 TWO HAND #%llu: A -> B %.1f m apart -> native Web Line (L2 + Y)",
-                                              static_cast<unsigned long long>(twoHandFires), length(to.b - to.a));
+                                    sprintf_s(note, "0.0.83 TWO HAND TIE #%llu: A and B set %.1f m apart - bring both hands together (within %.0f cm, grips and triggers off) for %.2f s to send the Web Line (6 s to do it)",
+                                              static_cast<unsigned long long>(tieStarts), length(to.b - to.a),
+                                              static_cast<double>(webline_modes::wristsRange * 100.f),
+                                              static_cast<double>(webline_modes::holdSeconds(weblineHoldMsNow.load())));
                                     game_prompts::note(note);
                                     consoleLine(note);
+                                }
+                                if (tieActive) {
+                                    tieAge += std::isfinite(frame.seconds) ? std::clamp(frame.seconds, 0.f, .1f) : 0.f;
+                                    const auto& hl = frame.hands[0];
+                                    const auto& hr = frame.hands[1];
+                                    const bool bothTracked = hl.valid && hr.valid && validTrackedPose(hl.grip) && validTrackedPose(hr.grip);
+                                    const auto lowv = [](float v) { return !std::isfinite(v) || v < .3f; };
+                                    webline_modes::WristsInput wi{};
+                                    wi.seconds = frame.seconds;
+                                    wi.enabled = lineOn;
+                                    wi.tracked = bothTracked;
+                                    wi.free = lowv(hl.squeeze) && lowv(hr.squeeze) && lowv(hl.trigger) && lowv(hr.trigger);
+                                    wi.left = hl.grip.position;
+                                    wi.right = hr.grip.position;
+                                    wi.valid = true; // A and B are the surfaces; the game aims its own line
+                                    wi.holdSeconds = webline_modes::holdSeconds(weblineHoldMsNow.load());
+                                    const auto wo = weblineWrists.update(wi);
+                                    if (wo.active && !wristsWasActive) {
+                                        runtime.haptic(0, .15f);
+                                        runtime.haptic(1, .15f);
+                                    }
+                                    wristsWasActive = wo.active;
+                                    lineActive = true; // L2 stays primed (the game's aim) while the tie waits
+                                    const Vec3 mid = (motion.swing.hands[0].aim.position + motion.swing.hands[1].aim.position) * .5f;
+                                    weblineMarks[0] = {};
+                                    weblineMarks[0].state = 1; // green: A, locked
+                                    weblineMarks[0].point = tieA;
+                                    weblineMarks[1] = {};
+                                    weblineMarks[1].state = 1; // green: B, locked, with the tie's ring at the wrists
+                                    weblineMarks[1].point = tieB;
+                                    if (wo.active || wo.ready) {
+                                        weblineMarks[1].ring = true;
+                                        weblineMarks[1].progress = wo.progress;
+                                        weblineMarks[1].ringAt = mid;
+                                    }
+                                    if (wo.commit) {
+                                        tieActive = false;
+                                        lineCommit = true;
+                                        ++twoHandFires;
+                                        ++tieFires;
+                                        runtime.haptic(0, .55f);
+                                        runtime.haptic(1, .55f);
+                                        char note[240];
+                                        sprintf_s(note, "0.0.83 TWO HAND TIE #%llu: hands tied after %.1f s, A -> B %.1f m apart -> native Web Line (L2 + Y)",
+                                                  static_cast<unsigned long long>(tieFires), static_cast<double>(tieAge), length(tieB - tieA));
+                                        game_prompts::note(note);
+                                        consoleLine(note);
+                                    } else if (wo.cancelled || tieAge > 6.f || !lineOn) {
+                                        tieActive = false;
+                                        ++tieCancels;
+                                        lineCancel = true;
+                                        weblineWrists.reset();
+                                        wristsWasActive = false;
+                                        runtime.haptic(0, .12f);
+                                        runtime.haptic(1, .12f);
+                                        char note[200];
+                                        sprintf_s(note, "0.0.83 TWO HAND TIE: cancelled #%llu - %s", static_cast<unsigned long long>(tieCancels),
+                                                  !lineOn ? "WEBLINES off or the hands were needed"
+                                                  : wo.cancelled ? "the hands came apart before the ring filled" : "no tie within 6 s");
+                                        game_prompts::note(note);
+                                        consoleLine(note);
+                                    }
                                 }
                                 if (to.cancelled) {
                                     lineCancel = true;
@@ -7441,6 +7740,7 @@ DWORD runBody() {
                                 }
                             } else {
                                 weblineTwoHand.reset();
+                                tieActive = false;
                             }
                             // 0.0.82 WRISTS: both controllers within 12 cm, grips and triggers released, held for webline_hold_ms
                             // (a progress ring at the wrists fills); cancelled if the wrists part. Aim: a hand's own aim sample on a
@@ -7528,6 +7828,7 @@ DWORD runBody() {
                             weblinePad = weblineDriver.update(frame.seconds, lineOn || weblineDriver.busy(),
                                                               lineActive, lineCommit, lineCancel && !lineCommit);
                         }
+                        weblineClaimed |= slingshotClaimed; // 0.0.83: a slingshot charge keeps both grips from the swing, the grab web and weblines
                         if (enemyGripFrame.pullStarted && enemyGripFrame.hand >= 0) {
                             const unsigned h = static_cast<unsigned>(enemyGripFrame.hand);
                             for (uint32_t e = 0; e < grabEnemyCount; ++e) {
@@ -9326,7 +9627,8 @@ DWORD runBody() {
                         const auto zipKeys = zipPress.update(frame.seconds, zipUp, sticking, slow);
                         walk.zip = zipKeys.zip;
                         walk.aim = zipKeys.aim || nativeWebLineAim || // L2 also primes the game's own Web Line
-                                   (weblinePad.aim && steering && !layerOn); // 79.1 WEBLINE GESTURE (held, then + Y)
+                                   (weblinePad.aim && steering && !layerOn) || // 79.1 WEBLINE GESTURE (held, then + Y)
+                                   (slingshotPadAim && steering && !layerOn); // 0.0.83 SLINGSHOT: the game's L2
                         weblinePad = {}; // used once: a frame that skips the gesture's update sends nothing stale
                         spidy::export_guard::phase("pad keys built (after webline/zip)");
                         if ((walk.heal && !healing) || (walk.zip && !zipping))
@@ -9376,6 +9678,11 @@ DWORD runBody() {
                             }
                         }
                         walk.jump = (keys & swingJumpKey) != 0;
+                        // 0.0.83 SLINGSHOT: the game's X / Cross (the pad's A) joins the held L2 - the game's own Slingshot Launch charge.
+                        // Not the swing's jump: nothing here jumps for the player, and the pad's A goes out as it is held.
+                        walk.jump = walk.jump || (slingshotPadJump && steering && !layerOn);
+                        slingshotPadAim = slingshotPadJump = false; // used once
+        walk.kick = swingKickPad && steering && !layerOn; // 0.0.83 SWING KICK (opt-in)
                         // A jump on the game's own crawl - the player's, a web's
                         // takeoff, or the mount's that walks him on from it onto
                         // Spidy's wall - goes out as its RT + A, the only one
@@ -14926,6 +15233,35 @@ DWORD runBody() {
                                 }
                             }
                         }
+                        {   // 0.0.83 DD SONAR TAP: two held batons' tips struck together, or a held tip struck on the surface its aim
+                            // ray finds, start the sonar window (colorWanted shows the sonar look with its rings starting now).
+                            const uint32_t ddMode = c38(combat38::daredevil);
+                            dd_sonar::Input si{};
+                            si.seconds = tipDt;
+                            si.enabled = dd && ddMode == dd_sonar::tap;
+                            for (unsigned i = 0; i < 2; ++i) {
+                                si.held[i] = saved.batonOn[i] && saved.batonHeld[i];
+                                si.tip[i] = saved.batonTip[i];
+                                const auto& ah = aimed.hands[i];
+                                si.surfaceOk[i] = ah.kind == static_cast<uint32_t>(game_swing::AimKind::anchor) && finite(ah.point);
+                                si.surface[i] = ah.point;
+                            }
+                            const auto so = ddSonarTap.update(si);
+                            if (so.pulse) {
+                                ddSonarStart = steadySeconds();
+                                ddSonarKick = true;
+                                runtime.haptic(0, .45f);
+                                runtime.haptic(1, .45f);
+                                char line[200];
+                                sprintf_s(line, "0.0.83 DD SONAR pulse %u (%s%s) closing %.1f m/s at %.1f %.1f %.1f, shown %.1f s", ddSonarTap.pulses(),
+                                          so.kind == 1 ? "baton on baton" : "baton on surface",
+                                          so.kind == 2 ? (so.hand == 0 ? ", left" : ", right") : "", so.closing, so.at.x, so.at.y, so.at.z,
+                                          dd_sonar::window);
+                                game_prompts::note(line);
+                            }
+                            if (!dd)
+                                ddSonarTap.reset();
+                        }
                         // Version 0.0.7 BATON LOOK (MODEL: the converted batons, CLUB when they are missing).
                         const uint32_t batonLookNow = c38(combat38::batonLook);
                         saved.batonClub = combat38::batonClub(batonLookNow) || combat38::batonModel(batonLookNow);
@@ -15805,14 +16141,22 @@ DWORD runBody() {
                             // running), and FOVEATED's per-level FPS / eye GPU ms once a second (SpidyFoveaData).
                             static double lastSent{}, perfSecond{};
                             static uint32_t pairs{}, faultLogged{};
-                            if (frameSeconds - lastSent >= .25 || frameSeconds < lastSent) {
+                            if (frameSeconds - lastSent >= .25 || frameSeconds < lastSent || ddSonarKick.load()) {
                                 lastSent = frameSeconds;
-                                // Version 0.0.6 DAREDEVIL SONAR: on and off with DAREDEVIL ABILITIES.
+                                // Version 0.0.6 DAREDEVIL SONAR: on and off with DAREDEVIL ABILITIES (0.0.83: TAP: a strike's window).
                                 static bool sonarWas{};
-                                if (const bool sonarNow = heroNow() == hero_modes::daredevil; sonarNow != sonarWas) {
+                                static double sonarWasStart{-2.0};
+                                static uint32_t sonarWasMode{};
+                                const double startNow = ddSonarStart.load();
+                                const uint32_t modeNow = c38(combat38::daredevil);
+                                if (const bool sonarNow = ddSonarShown();
+                                    sonarNow != sonarWas || (sonarNow && (startNow != sonarWasStart || modeNow != sonarWasMode))) {
                                     sonarWas = sonarNow;
                                     colorDirty = true;
                                 }
+                                sonarWasStart = startNow;
+                                sonarWasMode = modeNow;
+                                ddSonarKick = false;
                                 if (colorDirty.exchange(false)) {
                                     const auto want = colorWanted();
                                     const bool ok = native_gpu::setEyeColor(want);
@@ -18480,6 +18824,8 @@ DWORD runBody() {
                                             hud.weblineMarker = weblineMarkerNow.load() == 0 ? 1 : 0; // 79.10: 1 ON, 0 OFF
                                             hud.weblineGesture = weblineGestureNow.load() == webline_native::modeOff ? 0 : 1; // 0.0.81: 1 ON, 0 OFF
                                             hud.weblineMode = static_cast<uint8_t>(webline_modes::effectiveMode(weblineModeNow.load())); // 0.0.82
+                                            hud.slingshot = slingshotNow.load() == 0 ? 1 : 0; // 0.0.83: 1 ON, 0 OFF
+                                            hud.swingKick = swingKickNow.load() ? 1 : 0;      // 0.0.83: 1 ON, 0 OFF (the default)
                                             hud.flyMode = flyModeNow.load();
                                             hud.flyVignette = flyVignetteOn.load();
                                             hud.flyRoll = flyRollNow.load();
@@ -19578,6 +19924,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyPromptLayer(void* v) { return
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyWeblineGesture(void* v) { return setLive(v, 0, 2, 5647, weblineGestureNow, asU32); }
 // 0.0.82 WEBLINE MODES: live.txt webline_mode (0 grip, 1 wrists, 2 twohand) and webline_hold_ms (150-2000, WRISTS' hold).
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyWeblineMode(void* v) { return setLive(v, 0, 2, 5692, weblineModeNow, asU32); }
+// HERO VR 0.0.83 SLINGSHOT: live.txt slingshot, 0 on (the default), 1 off.
+extern "C" __declspec(dllexport) DWORD WINAPI SpidySlingshot(void* v) { return setLive(v, 0, 1, 5697, slingshotNow, asU32); }
+// 0.0.83 SWING KICK (opt-in, OFF by default): the game's own melee button held while swinging near an enemy (live.txt swing_kick).
+extern "C" __declspec(dllexport) DWORD WINAPI SpidySwingKick(void* v) { return setLive(v, 0, 1, 5698, swingKickNow, asU32); }
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyWeblineHoldMs(void* v) { return setLive(v, webline_modes::holdMsMin, webline_modes::holdMsMax, 5693, weblineHoldMsNow, asU32); }
 // HERO VR 0.0.82 SWING ASSIST: live.txt swing_anchor_range (20-250 m), swing_assist (0 on, 1 off), swing_assist_deg (0-30).
 extern "C" __declspec(dllexport) DWORD WINAPI SpidySwingAnchorRange(void* v) { return setLive(v, 20, 250, 5694, swingAnchorRangeNow, asU32); }
@@ -20442,7 +20792,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyHudSettings(void* selector) {
         // The 20 settings' bits, and Update 19's song (20), music volume (27) and visualizer (28).
         // Version 0.0.62: LENS FLARES (29), kept for the next start. 0.0.7: MIRROR VIEW (21), the same.
         // 79.2b: EYE JITTER (22), kept in live.txt as vr_jitter. 79.6: GAME WALL ANIMS (23), game_wall_anims.
-        return marker | (wristChanged.exchange(0) & (0xfffffu | 1u << 20 | 1u << 21 | 1u << 27 | 1u << 28 | 1u << 29 | 1u << 22 | 1u << 23 | 1u << 24 | 1u << 25 | 1u << 26));
+        return marker | (wristChanged.exchange(0) & (0xfffffu | 1u << 20 | 1u << 21 | 1u << 27 | 1u << 28 | 1u << 29 | 1u << 22 | 1u << 23 | 1u << 24 | 1u << 25 | 1u << 26 | 1u << 3));
     case 4: // Update 21: sharpening 0-200 in bits 0-7, the reticles shown in bit 8 (Update 16: 0-6 and 7)
         return marker | std::min<DWORD>(native_gpu::eyeSharpen(), 255) | (reticlesShown.load() ? 1u : 0u) << 8;
     case 5: // Update 17: the hologram's height, size, text size, theme and text colour
@@ -20469,7 +20819,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyHudSettings(void* selector) {
                std::min<DWORD>(SpidyVrJitterLevelNow(), 4) << 2 | (gameWallAnimsWanted.load() ? 1u : 0u) << 5 | // 79.6: bit 5 GAME WALL ANIMS
                (weblineMarkerNow.load() ? 1u : 0u) << 6 | // 79.10: bit 6 WEB LINE MARKER (0 on, 1 off)
                (weblineGestureNow.load() == webline_native::modeOff ? 1u : 0u) << 7 | // 0.0.81: bit 7 WEBLINES (1 off)
-               webline_modes::effectiveMode(weblineModeNow.load()) << 8; // 0.0.82: bits 8-9 WEBLINE MODE (0 grip, 1 wrists, 2 twohand)
+               webline_modes::effectiveMode(weblineModeNow.load()) << 8 | // 0.0.82: bits 8-9 WEBLINE MODE (0 grip, 1 wrists, 2 twohand)
+               (slingshotNow.load() ? 1u : 0u) << 10 | // 0.0.83: bit 10 SLINGSHOT (0 on, 1 off)
+               (swingKickNow.load() ? 1u : 0u) << 11;  // 0.0.83: bit 11 SWING KICK (0 off, 1 on)
     default:
         return 3970;
     }

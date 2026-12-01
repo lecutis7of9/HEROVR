@@ -1,5 +1,6 @@
 #include "spidy/game_tracking.hpp"
 #include "spidy/fly_feel074.hpp"
+#include "spidy/flip_gates083.hpp"
 #include "spidy/presentation_gate.hpp"
 #include "spidy/wall_run_clearance.hpp"
 
@@ -441,9 +442,19 @@ GameMotionFrame GameTrackingRig::update(const XrFrame& f, Vec3 feet, Vec3 gameFo
         if (controls.brake || automatic_.recovering())
             automaticHands_.reset();
         // Version 0.0.62 HAND FLIPS off: no arm movement reaches the flip.
-        flight.handMomentum = handFlips_ ? automaticHands_.update(f, autoSettings_.handThreshold) : Vec3{};
-        if (flyOwns_) // 0.0.76 FLIGHT: the arms steer the flight, never a flip
-            flight.handMomentum = {};
+        // 0.0.83: in combat the arms add nothing (flip_gates); flying, only a FAST swing counts (the slow arm poses steer).
+        const bool armsOk = flip_gates::armsMayFlip(handFlips_, combatNear_);
+        if (handFlips_ && combatNear_ && !flyOwns_)
+            ++combatArmBlockFrames_;
+        flight.handMomentum = armsOk ? automaticHands_.update(f, flip_gates::handThreshold(autoSettings_.handThreshold, flyOwns_))
+                                     : Vec3{};
+        if (!armsOk)
+            automaticHands_.reset();
+        if (flyOwns_) { // 0.0.83 FLIGHT FLIPS (was: no arm swing at all): a fast swing flips gently, REALISTIC FLIPS on only
+            flight.handMomentum = flight.handMomentum * flip_gates::flightHandScale;
+            if (length(flight.handMomentum) > .01f)
+                ++flyArmFlipFrames_;
+        }
         rig_.tilt = automatic_.update(flight, flip.airborne, flip.surface, rig_.yaw, f.seconds, autoSettings_,
                                       controls);
         // Where the spin leaves the player facing is the heading: the yaw

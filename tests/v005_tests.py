@@ -90,7 +90,7 @@ class V005(unittest.TestCase):
         self.assertIn('FLY SUPERSONIC ON 2X: 2 engages, flying 40.0 m/s now.', text)
 
     def test_fly_fast_and_supersonic_wired(self):
-        self.assertIn('speeds[4] = {0, 8, 16, 40}', EXTRAS)
+        self.assertIn('speeds[4] = {0, 8, 23, 40}', EXTRAS)
         self.assertIn('supersonicTop = 120', EXTRAS)
         self.assertIn('fi.boost = live ? fly_boost::multiplierOf(c.asks) : 0.f;', SWING)
         self.assertIn('sfx::play(sfx::sonicBoom', GAME)

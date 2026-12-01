@@ -44,10 +44,10 @@ class WeblineMarker(unittest.TestCase):
     def test_wiring(self):
         h = src('include/spidy/wrist_hud.hpp')
         self.assertIn('weblineMarker, // 79.10 WEB LINE MARKER', h)
-        self.assertIn('Control::weblineMode) == controls - 1', h)
-        self.assertIn('controls = 254', h)
+        self.assertIn('Control::swingKick) == controls - 1', h)
+        self.assertIn('controls = 256', h)
         w = src('src/wrist_hud.cpp')
-        self.assertIn('C::gameWallAnims, C::weblineMarker, C::weblineGesture, C::weblineMode, C::combatCalibLook', w)
+        self.assertIn('C::gameWallAnims, C::weblineMarker, C::weblineGesture, C::weblineMode, C::slingshot, C::swingKick, C::combatCalibLook', w)
         self.assertIn('r.weblineMarker = true;', w)
         self.assertIn('return "WEB LINE MARKER";', w)
         g = src('src/game_xr.cpp')
@@ -77,7 +77,7 @@ class WeblineMarker(unittest.TestCase):
 
     def test_tag(self):
         c = src('CMakeLists.txt')
-        self.assertIn('set(HERO_TEST_VERSION "0.0.82"', c)
+        self.assertIn('set(HERO_TEST_VERSION "0.0.83"', c)
         self.assertIn('set(HERO_TEST_NUMBER "1"', c)
         self.assertIn('HERO VR 79.10 TEST (commit', src('.github/workflows/dynamic-body-0791.yml'))
         self.assertIn('HERO VR 79.10 TEST (includes 79.9)', src('src/game_xr.cpp'))
@@ -103,11 +103,11 @@ class WeblineModes(unittest.TestCase):  # 0.0.82 experimental test
 
     def test_wiring(self):
         h = src('include/spidy/wrist_hud.hpp')
-        self.assertIn('Control::weblineMode) == controls - 1', h)
-        self.assertIn('controls = 254', h)
+        self.assertIn('Control::swingKick) == controls - 1', h)
+        self.assertIn('controls = 256', h)
         w = src('src/wrist_hud.cpp')
         self.assertIn('return "WEBLINE MODE";', w)
-        self.assertIn('C::weblineGesture, C::weblineMode, C::combatCalibLook', w)
+        self.assertIn('C::weblineGesture, C::weblineMode, C::slingshot, C::swingKick, C::combatCalibLook', w)
         g = src('src/game_xr.cpp')
         self.assertIn('WINAPI SpidyWeblineMode(void* v) { return setLive(v, 0, 2, 5692, weblineModeNow, asU32); }', g)
         self.assertIn('SpidyWeblineHoldMs', g)

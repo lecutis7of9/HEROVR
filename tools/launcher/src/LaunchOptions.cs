@@ -67,7 +67,7 @@ namespace Sm2VrLauncher
             Opt.Sw("WEBS & MOVEMENT", "ArcadeWebs", "ARCADE WEBS", "Webs pass through lamp posts, signs and cars; swings stay above the street.", false),
             // 0.0.62 REAL ANCHORS (default on): passes -RealAnchors (= -NoAirWebs). Older mods' scripts lack the
             // switch, so Supported() leaves it out and they keep their air swing.
-            Opt.Sw("WEBS & MOVEMENT", "RealAnchors", "REAL ANCHORS", "Webs only stick to a real building or object within 100 m; off lets them hold in thin air.", true),
+            Opt.Sw("WEBS & MOVEMENT", "RealAnchors", "REAL ANCHORS", "Webs only stick to a real building or object within 140 m; off lets them hold in thin air.", true),
             Opt.Inv("WEBS & MOVEMENT", "NoWebGrab", "WEB GRAB", "Webs catch props and thugs: reel them in, yank, throw."),
             Opt.Num("WEBS & MOVEMENT", "SwingSpeed", "SWING SPEED CAP", "Top speed while swinging.", 1, 65, 1, 32, " m/s"),
             Opt.Num("WEBS & MOVEMENT", "Weight", "WEIGHT", "Gravity while webs fly you, % of real gravity.", 40, 300, 5, 80, "%"),

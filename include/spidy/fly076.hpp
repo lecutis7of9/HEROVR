@@ -456,7 +456,7 @@ struct Out {
 };
 class Flight {
   public:
-    static constexpr float accelPerSpeed = 1.6f, brakeFactor = 2.5f, coastDecel = 10.f;
+    static constexpr float accelPerSpeed = 2.4f, brakeFactor = 2.5f, coastDecel = 10.f; // 0.0.83: 1.6 -> 2.4 (snappier; NORMAL 23 m/s in ~0.4 s)
     static constexpr float liftSpeed = 6.f, liftSeconds = .6f, landAfter = .5f, suspendMost = 10.f;
     static float dropSpeed(float top) { return std::max(4.f, top * .4f); }
     static constexpr float climbShare = .6f, stillBelow = .05f;

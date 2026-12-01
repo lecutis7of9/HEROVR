@@ -91,7 +91,7 @@ struct Halver {
 // ---- FLY MODE --------------------------------------------------------------------------------
 namespace fly {
 enum Speed : uint32_t { off = 0, slow = 1, normal = 2, fast = 3 };
-inline constexpr float speeds[4] = {0, 8, 16, 40}; // m/s at full thrust (Version 0.0.5: FAST 28 -> 40)
+inline constexpr float speeds[4] = {0, 8, 23, 40}; // m/s at full thrust (Version 0.0.5: FAST 28 -> 40; 0.0.83: NORMAL 16 -> 23, it felt slow)
 // Version 0.0.5 SUPERSONIC (fly_boost.hpp): the dash's top, m/s (the movement module's ceiling).
 inline constexpr float supersonicTop = 120;
 inline const char* speedName(uint32_t s) {
@@ -127,12 +127,12 @@ inline constexpr const char* ultimateHelp = "Click both sticks together to fire 
 
 // ---- The right stick's ROLL (FLY ROLL, ROLL SPEED, AUTO LEVEL) ----
 enum RollMode : uint32_t { rollOff = 0, rollComfort = 1, rollFull = 2 };
-inline constexpr uint32_t rollModes = 3, rollDefault = rollComfort;
+inline constexpr uint32_t rollModes = 3, rollDefault = rollOff; // 0.0.83: OFF: the right stick turns you while flying (it was COMFORT: the roll took the stick)
 inline const char* rollName(uint32_t m) {
     static constexpr const char* names[rollModes] = {"OFF", "COMFORT", "FULL"};
     return names[m < rollModes ? m : 0];
 }
-inline constexpr const char* rollHelp = "Right stick rolls you while flying; COMFORT adds a vignette and horizon.";
+inline constexpr const char* rollHelp = "Right stick turns you while flying; COMFORT or FULL rolls you instead.";
 inline constexpr const char* rollSpeedHelp = "How fast the right stick rolls you while flying, in degrees a second.";
 inline constexpr const char* autoLevelHelp = "Rolls you back level when you let go of the right stick while flying.";
 inline constexpr float rollSpeedLow = 30, rollSpeedHigh = 180, rollSpeedStep = 15, rollSpeedDefault = 90;
@@ -469,7 +469,7 @@ inline Vec3 levelled(Vec3 d, float bandDegrees) {
 class Flight {
   public:
     static constexpr float thrustFrom = .15f, stickFrom = .15f;
-    static constexpr float accelPerSpeed = 1.6f; // m/s^2 per m/s of top speed: NORMAL reaches 16 m/s in ~0.6 s
+    static constexpr float accelPerSpeed = 1.6f; // m/s^2 per m/s of top speed: NORMAL reaches its top in ~0.4 s
     static constexpr float brakeFactor = 2.5f;   // STOP brakes 2.5x as hard, smoothly
     static constexpr float riseShare = .6f, forwardShare = .85f;
     // 0.0.74 test 11: faster than the top (the dash let go) slows at `coastDecel` keeping its way, not

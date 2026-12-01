@@ -275,7 +275,7 @@ if (Test-Path -LiteralPath $buildManifest) {
     }
     Write-Host "BUILD CHECK: $manifestChecked files match BUILD-MANIFEST.txt ($buildName)." -ForegroundColor Green
 } else {
-    Write-Host 'BUILD CHECK: no BUILD-MANIFEST.txt in this folder, so it is an older build than 79.5 (or the file was lost). Check the BUILD: line below against the build you meant to run.' -ForegroundColor Yellow
+    Write-Host 'BUILD CHECK: skipped (this folder has no BUILD-MANIFEST.txt, so the whole-build check cannot run). The BUILD: line below names the build that is running.' -ForegroundColor DarkGray
 }
 foreach($name in @('spidy_headset_probe.exe','spidy_bridge.dll','spidy_render_probe.dll',
                    'spidy_ray_bridge.dll','spidy_movement_bridge.dll','spidy_stereo_probe.dll',
@@ -454,9 +454,9 @@ else {
 }
 if($NoAirWebs -or $RealAnchors) {
     $captureArgs+=@('--no-air-webs')
-    Write-Host 'REAL ANCHORS: a web needs a building or object within 100 m; one that meets nothing misses (a short buzz).'
+    Write-Host 'REAL ANCHORS: a web needs a building or object within 140 m (live.txt swing_anchor_range); one that meets nothing misses (a short buzz).'
 }
-else { Write-Host 'A web that meets nothing within 100 m holds in open air there (add -NoAirWebs to make it miss).' }
+else { Write-Host 'A web that meets nothing within 140 m holds in open air there (add -NoAirWebs to make it miss).' }
 if($NoBody) {
     $captureArgs+=@('--no-body')
     Write-Host 'Body off: the hero stays hidden in VR and gloves are drawn over the image.'

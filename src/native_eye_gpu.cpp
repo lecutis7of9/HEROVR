@@ -2596,8 +2596,13 @@ bool drawSharpen(ID3D12GraphicsCommandList* list, size_t slot, ID3D12Resource* c
                              static_cast<float>(tp.stride) + (tp.sonar > 1.5f ? 8.f : tp.sonar > .5f ? 4.f : 0.f)}; // 0.0.6 SONAR: +4; 0.0.62 BEACONS: +8
     // Version 0.0.6 DAREDEVIL SONAR: the pulse rings' clock (seconds, wrapped) in foveaView.z.
     const float sonarPhase =
-        tp.sonar > .5f ? static_cast<float>(std::fmod(
-                             std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), 600.0))
+        tp.sonar > .5f ? (tp.sonarStart >= 0.0 // 0.0.83 DD SONAR TAP: the rings start at the strike
+                              ? static_cast<float>(std::max(0.0, std::chrono::duration<double>(
+                                                                      std::chrono::steady_clock::now().time_since_epoch()).count() -
+                                                                      tp.sonarStart))
+                              : static_cast<float>(std::fmod(
+                                                   std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                                                   600.0)))
                        : 0.f;
     if (cel)
         list->SetPipelineState(srgb ? sharp.toonSrgb.Get() : sharp.toon.Get());

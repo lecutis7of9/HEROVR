@@ -137,6 +137,8 @@ struct Walk {
     prompt_buttons::Demand demand{};
     // HERO VR 0.0.77 X IS THE GAME'S X (story077e.hpp): VR X held is the game's X, not its View.
     bool xIsGameX{};
+    // HERO VR 0.0.83 SWING KICK (test, opt-in): the game's own melee button (the pad's X / Square) held while swinging near an enemy.
+    bool kick{};
 };
 // A held on the ground: a charged leap, Spidy's own. The game has one, its
 // Charge Jump ("Hold RT + A while running or standing to build up charge,
@@ -1472,6 +1474,8 @@ inline State fromControllers(const XrFrame& frame, Mapping mapping, const Walk& 
             s.buttons |= walk.xIsGameX ? x : back;
         if (walk.jump)
             s.buttons |= a;
+        if (walk.kick)
+            s.buttons |= x;
         if (walk.dodge)
             s.buttons |= b;
         // A pull's pair goes in place of the interact's Y; the game's Y does

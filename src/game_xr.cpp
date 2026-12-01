@@ -7332,10 +7332,10 @@ DWORD runBody() {
                                 static_cast<int64_t>(swingState.qpc) > now.QuadPart - frequency.QuadPart / 10 &&
                                 (swingState.status == 1 || swingState.status == 2);
                             const float enemyM = world_trace::nearestEnemyMetres();
-                            const bool near = std::isfinite(enemyM) && enemyM <= 3.f;
+                            const bool enemyClose = std::isfinite(enemyM) && enemyM <= 3.f;
                             const float trig = std::max(std::isfinite(frame.hands[0].trigger) ? frame.hands[0].trigger : 0.f,
                                                         std::isfinite(frame.hands[1].trigger) ? frame.hands[1].trigger : 0.f);
-                            const bool want = swingKickNow.load() != 0 && swinging && near && trig > .6f && input.focused &&
+                            const bool want = swingKickNow.load() != 0 && swinging && enemyClose && trig > .6f && input.focused &&
                                               mapping == game_pad::Mapping::gameplay && !calibrationInput && !padLayer.latched() &&
                                               !phone.open() && !gadgetWheel.open() && heroNow() == hero_modes::spiderMan;
                             swingKickPad = want;
@@ -7348,7 +7348,7 @@ DWORD runBody() {
                                               weblineClock, swingKickPresses, enemyM, trig);
                                 } else {
                                     sprintf_s(note, "0.0.83 SWING KICK t=%.2f s #%u: END after %.2f s (%s)", weblineClock, swingKickPresses,
-                                              weblineClock - swingKickAt, swinging ? (near ? "trigger let go" : "enemy out of 3 m") : "swing over");
+                                              weblineClock - swingKickAt, swinging ? (enemyClose ? "trigger let go" : "enemy out of 3 m") : "swing over");
                                 }
                                 game_prompts::note(note);
                                 consoleLine(note);

@@ -77,6 +77,7 @@
 #include "spidy/cut16.hpp" // HERO VR 0.0.78 cut16 SANDMAN: boss pick, gate, Y watch
 #include "spidy/ui_dump.hpp" // HERO VR 0.0.78 cut18 UI DUMP (diagnostic)
 #include "spidy/prompt_layer.hpp" // HERO VR 0.0.78 cut21 PROMPT LAYER (CANDIDATE)
+#include "spidy/window_fix085.hpp" // HERO VR 0.0.85 WINDOWS (TEST)
 #include "spidy/waypoint_mark.hpp" // HERO VR 0.0.77 WAYPOINT (drawing)
 #include "spidy/air_watch.hpp"
 #include "spidy/npc_fade.hpp"
@@ -707,6 +708,8 @@ float SpidyEyeHistoryKept();
 void SpidyMirrorViewWant(uint32_t on);
 void SpidyMirrorViewRead(spidy::mirror_view::Stats* out);
 void SpidyFarWindowsStats(uint64_t* calls, uint64_t* writes, float* gameMetres, float* ourMetres);
+// HERO VR 0.0.85 WINDOWS (TEST, stereo_probe.cpp, window_fix085.hpp): the counts since the last call.
+void SpidyWindowFixStats(spidy::window_fix085::Stats* out);
 uint32_t SpidyEyeLodNow();             // Update 28: EYE LOD, 0 off, 1 on, 2 failed
 uint32_t SpidyEyeLodReason();          // Update 28.1: native_view::EyeLodReason once failed
 DWORD WINAPI SpidyEyeLod(void* on);     // Update 28
@@ -17367,6 +17370,46 @@ DWORD runBody() {
                             if (farWant != farAppliedPercent) {
                                 farAppliedPercent = farWant;
                                 SpidyFarWindows(reinterpret_cast<void*>(static_cast<uintptr_t>(farWant)));
+                            }
+                            { // HERO VR 0.0.85 WINDOWS (TEST): every 10 s, what the one full-model distance did.
+                                static ULONGLONG windowLogAt = 0;
+                                const ULONGLONG windowNow = GetTickCount64();
+                                if (!windowLogAt)
+                                    windowLogAt = windowNow;
+                                else if (windowNow - windowLogAt >= 10000) {
+                                    windowLogAt = windowNow;
+                                    namespace wf = spidy::window_fix085;
+                                    wf::Stats w{};
+                                    SpidyWindowFixStats(&w);
+                                    char windowLine[900];
+                                    std::snprintf(windowLine, sizeof windowLine,
+                                                  "HERO VR 0.0.85 WINDOWS (TEST): window_fix %s, window_reach %u%%, query bytes %s, "
+                                                  "HQ switch %s; queries game/left/right %llu/%llu/%llu (active %llu/%llu/%llu, "
+                                                  "other views %llu); game distance game/left/right %.1f/%.1f/%.1f m, ours %.1f m; "
+                                                  "writes game/left/right %llu/%llu/%llu; full models on %llu (%s %llu, %s %llu, "
+                                                  "%s %llu, %s %llu; farthest %.1f m), off %llu (nearest %.1f m)",
+                                                  w.fix == wf::fixOn ? "on" : "off (0.0.83)", w.percent,
+                                                  w.queryReady ? "as known" : "UNKNOWN (no writes)",
+                                                  w.switchHooked ? "counted" : "not hooked",
+                                                  static_cast<unsigned long long>(w.queries[0]),
+                                                  static_cast<unsigned long long>(w.queries[1]),
+                                                  static_cast<unsigned long long>(w.queries[2]),
+                                                  static_cast<unsigned long long>(w.active[0]),
+                                                  static_cast<unsigned long long>(w.active[1]),
+                                                  static_cast<unsigned long long>(w.active[2]),
+                                                  static_cast<unsigned long long>(w.otherViews), w.gameMetres[0],
+                                                  w.gameMetres[1], w.gameMetres[2], w.ourMetres,
+                                                  static_cast<unsigned long long>(w.writes[0]),
+                                                  static_cast<unsigned long long>(w.writes[1]),
+                                                  static_cast<unsigned long long>(w.writes[2]),
+                                                  static_cast<unsigned long long>(w.hqOn), wf::bandName(0),
+                                                  static_cast<unsigned long long>(w.hqOnBand[0]), wf::bandName(1),
+                                                  static_cast<unsigned long long>(w.hqOnBand[1]), wf::bandName(2),
+                                                  static_cast<unsigned long long>(w.hqOnBand[2]), wf::bandName(3),
+                                                  static_cast<unsigned long long>(w.hqOnBand[3]), w.hqOnFarthest,
+                                                  static_cast<unsigned long long>(w.hqOff), w.hqOffNearest);
+                                    consoleLine(windowLine);
+                                }
                             }
                             // 0.0.73 test 2 CULL MARGIN: its degrees to the game's view lens when they change.
                             if (const uint32_t cullWant = recording_fov::cullMarginOf(c38(combat38::cullMargin));

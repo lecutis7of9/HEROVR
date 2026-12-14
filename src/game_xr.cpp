@@ -77,6 +77,7 @@
 #include "spidy/cut16.hpp" // HERO VR 0.0.78 cut16 SANDMAN: boss pick, gate, Y watch
 #include "spidy/ui_dump.hpp" // HERO VR 0.0.78 cut18 UI DUMP (diagnostic)
 #include "spidy/prompt_layer.hpp" // HERO VR 0.0.78 cut21 PROMPT LAYER (CANDIDATE)
+#include "spidy/hud084.hpp" // HERO VR 0.0.84 HUD FIX (TEST)
 #include "spidy/waypoint_mark.hpp" // HERO VR 0.0.77 WAYPOINT (drawing)
 #include "spidy/air_watch.hpp"
 #include "spidy/npc_fade.hpp"
@@ -1529,6 +1530,11 @@ std::atomic<uint32_t> uiDumpNow{ui_dump::dumpOff}, uiDumpAsk{}; // cut21: off by
 // as small cards where the game puts them in its view; never the whole layer), 1 off. promptLayerFrame: the VR loop's
 // own, whether it is wanted this frame.
 std::atomic<uint32_t> promptLayerNow{prompt_layer::layerOn};
+// HERO VR 0.0.84 HUD FIX (TEST, include/spidy/hud084.hpp): live.txt hud_fix - 0 on (the default: the HUD - health, focus,
+// minimap, abilities - held still on one fixed head-locked frame, the world markers read through the game camera of their
+// own frame and pinned in the world), 1 off (0.0.83's cut21 cards exactly). hud_source - 0 auto, 1 game, 2 head (which
+// camera the UI layer is read through). hud_frame_size - the HUD frame's size, percent (60-150, 100 the default).
+std::atomic<uint32_t> hudFixNow{hud084::fixOn}, hudSourceNow{hud084::sourceAuto}, hudSizeNow{hud084::sizeDefault};
 // HERO VR 0.0.79.1 web-mechanics test (webline_native.hpp): live.txt webline_gesture - 0 on (the default: grip on a
 // surface, stretch, release on another surface -> the game's own Web Line input, L2 + Y; only while standing, perched
 // or on a wall, so mid-air grip swings are untouched), 1 off, 2 anywhere (airborne too).
@@ -19151,6 +19157,17 @@ DWORD runBody() {
                                 static uint64_t layerLogMs{}, layerFrames{}, layerFresh{}, layerSets{};
                                 static uint32_t layerLast{}, layerPiecesLast{};
                                 static prompt_layer::Grid layerGrid; // 14 KB: off the stack
+                                // HERO VR 0.0.84 HUD FIX: the tracker, the camera scores and the report's counts.
+                                static struct HudFixState {
+                                    hud084::Tracker tracker;
+                                    hud084::Calibrator calib;
+                                    hud084::Camera prevCams[hud084::candidates]{};
+                                    bool prevOk[hud084::candidates]{};
+                                    bool active{};
+                                    uint64_t stamp{}, drawUs{}, readsPaired{}, readsUnpaired{}, cropsPredicted{}, cropsTotal{},
+                                        hudDrawn{}, markerDrawn{};
+                                    uint32_t hudLast{}, markerLast{};
+                                } hudFixState;
                                 bool cardsSet = false;
                                 if (promptLayerFrame && !saved->flatScreen && !saved->stereoScreen && !showScreen &&
                                     !overlayFault) {
@@ -19158,24 +19175,144 @@ DWORD runBody() {
                                     native_gpu::Screen layerImage;
                                     if (native_gpu::latestPromptLayer(layerImage, layerGrid, 250) && layerImage.texture) {
                                         ++layerFresh;
-                                        prompt_layer::Region pieces[prompt_layer::maxCards];
-                                        const uint32_t n = prompt_layer::regions(layerGrid, pieces);
-                                        layerPiecesLast = n;
                                         D3D12Renderer::Cards cards;
                                         cards.source = layerImage.texture;
                                         cards.view = layerImage.view;
                                         cards.linear = layerImage.linear;
-                                        for (uint32_t i = 0; i < n && cards.count < D3D12Renderer::maxCards; ++i) {
-                                            bool both = true;
-                                            for (unsigned eye = 0; eye < 2 && both; ++eye)
-                                                both = prompt_layer::cardRect(
-                                                    pieces[i], layerImage.width, layerImage.height,
-                                                    grade.tangents[eye][0], grade.tangents[eye][1],
-                                                    grade.tangents[eye][2], grade.tangents[eye][3], targets[eye].width,
-                                                    targets[eye].height, cards.rect[cards.count][eye],
-                                                    cards.crop[cards.count][eye]);
-                                            if (both)
-                                                ++cards.count;
+                                        if (hudFixNow.load() != hud084::fixOn) {
+                                            // live.txt hud_fix = off: 0.0.83's cut21 cards, unchanged.
+                                            hudFixState.active = false;
+                                            prompt_layer::Region pieces[prompt_layer::maxCards];
+                                            const uint32_t n = prompt_layer::regions(layerGrid, pieces);
+                                            layerPiecesLast = n;
+                                            for (uint32_t i = 0; i < n && cards.count < D3D12Renderer::maxCards; ++i) {
+                                                bool both = true;
+                                                for (unsigned eye = 0; eye < 2 && both; ++eye)
+                                                    both = prompt_layer::cardRect(
+                                                        pieces[i], layerImage.width, layerImage.height,
+                                                        grade.tangents[eye][0], grade.tangents[eye][1],
+                                                        grade.tangents[eye][2], grade.tangents[eye][3], targets[eye].width,
+                                                        targets[eye].height, cards.rect[cards.count][eye],
+                                                        cards.crop[cards.count][eye]);
+                                                if (both)
+                                                    ++cards.count;
+                                            }
+                                        } else {
+                                            // HERO VR 0.0.84 HUD FIX (TEST, hud084.hpp): each fresh alpha read is read
+                                            // through the camera of its own frame (scored: the game's stock camera or the
+                                            // head view, 0-3 frames back); HUD pieces held on one fixed head-locked frame;
+                                            // markers pinned at their world point, drawn from each eye's view-projection,
+                                            // their crop following them into the newest copy of the layer.
+                                            auto& hf = hudFixState;
+                                            const uint64_t nowUs = hud084::nowUs();
+                                            if (!hf.active || (hf.drawUs && nowUs > hf.drawUs + 1000000)) {
+                                                hf.tracker.clear(); // after a gap (a menu, a scene, hud_fix back on)
+                                                for (auto& ok : hf.prevOk)
+                                                    ok = false;
+                                                hf.stamp = 0;
+                                            }
+                                            hf.active = true;
+                                            hf.drawUs = nowUs;
+                                            const uint32_t chosen = hf.calib.choose(hudSourceNow.load());
+                                            const uint32_t W = layerImage.width, H = layerImage.height;
+                                            if (layerGrid.stamp != hf.stamp) { // a fresh read of the layer (every 100 ms)
+                                                hf.stamp = layerGrid.stamp;
+                                                prompt_layer::Region pieces[prompt_layer::maxCards];
+                                                const uint32_t n = prompt_layer::regions(layerGrid, pieces);
+                                                layerPiecesLast = n;
+                                                hud084::Camera cams[hud084::candidates]{};
+                                                const hud084::Camera* ptr[hud084::candidates]{};
+                                                float turn[hud084::candidates]{};
+                                                bool any = false;
+                                                for (uint32_t c = 0; c < hud084::candidates; ++c) {
+                                                    turn[c] = -1.f;
+                                                    hud084::CameraSample sample;
+                                                    const uint32_t h = hud084::hypothesisOf(c);
+                                                    if (layerGrid.captureUs &&
+                                                        hud084::cameraAt(layerGrid.captureUs, hud084::lagOf(c), sample) &&
+                                                        sample.cam[h].valid) {
+                                                        cams[c] = sample.cam[h];
+                                                        ptr[c] = &cams[c];
+                                                        any = true;
+                                                        if (hf.prevOk[c])
+                                                            turn[c] = hud084::degreesBetween(hud084::rowOf(hf.prevCams[c].pose, 2),
+                                                                                             hud084::rowOf(cams[c].pose, 2));
+                                                        hf.prevCams[c] = cams[c];
+                                                        hf.prevOk[c] = true;
+                                                    } else {
+                                                        hf.prevOk[c] = false;
+                                                    }
+                                                }
+                                                ++(any ? hf.readsPaired : hf.readsUnpaired);
+                                                hf.tracker.read(pieces, n, W, H, ptr, turn, chosen, layerGrid.captureUs, nowUs,
+                                                                hf.calib);
+                                            }
+                                            Mat4 headNow = rendered.head;
+                                            headNow[12] += travel.x;
+                                            headNow[13] += travel.y;
+                                            headNow[14] += travel.z;
+                                            const float aspect = static_cast<float>(W) / static_cast<float>(H);
+                                            const uint32_t size = hudSizeNow.load();
+                                            const uint32_t hyp = hud084::hypothesisOf(chosen);
+                                            hud084::CameraSample newest;
+                                            const uint64_t copyUs = native_gpu::promptLayerCopyUs();
+                                            const bool haveNewest = copyUs &&
+                                                                    hud084::cameraAt(copyUs, hud084::lagOf(chosen), newest) &&
+                                                                    newest.cam[hyp].valid;
+                                            uint32_t hudNow = 0, markerNow = 0;
+                                            for (int pass = 0; pass < 2; ++pass) // the HUD first, then the markers
+                                                for (const auto& slot : hf.tracker.slots()) {
+                                                    if (!slot.used || cards.count >= D3D12Renderer::maxCards ||
+                                                        nowUs > slot.lastUs + hud084::slotMaxAgeUs)
+                                                        continue;
+                                                    const bool headLocked = slot.hud || slot.edge || !slot.haveWorld;
+                                                    if ((pass == 0) != headLocked)
+                                                        continue;
+                                                    Vec3 at{};
+                                                    float tw{}, th{};
+                                                    prompt_layer::Region crop;
+                                                    if (headLocked) {
+                                                        const hud084::Box& b = slot.hud ? slot.hold : slot.box;
+                                                        at = hud084::hudPoint(headNow, b.cu(), b.cv(), aspect, size);
+                                                        hud084::hudSize(b.w(), b.h(), aspect, size, tw, th);
+                                                        crop = hud084::regionOf(b, W, H);
+                                                    } else {
+                                                        hud084::Camera lensOf = haveNewest ? newest.cam[hyp] : hud084::Camera{};
+                                                        if (!haveNewest) {
+                                                            const float stockGuess[4]{-.7f, .7f, -.39375f, .39375f};
+                                                            lensOf = hud084::makeCamera(headNow, stockGuess);
+                                                        }
+                                                        hud084::markerSize(lensOf, slot.box, tw, th);
+                                                        float du{}, dv{};
+                                                        if (haveNewest && hud084::cropShift(newest.cam[hyp], slot.world, slot.box, du, dv))
+                                                            ++hf.cropsPredicted;
+                                                        ++hf.cropsTotal;
+                                                        crop = hud084::regionOf(slot.box, W, H, du, dv, hud084::padPixels);
+                                                        const float bw = slot.box.w() * static_cast<float>(W),
+                                                                    bh = slot.box.h() * static_cast<float>(H);
+                                                        if (bw > 1.f && bh > 1.f) { // the padding at the icon's own scale
+                                                            tw *= static_cast<float>(crop.x1 - crop.x0) / bw;
+                                                            th *= static_cast<float>(crop.y1 - crop.y0) / bh;
+                                                        }
+                                                        at = slot.world;
+                                                    }
+                                                    bool both = true;
+                                                    for (unsigned eye = 0; eye < 2 && both; ++eye)
+                                                        both = hud084::anchoredRect(
+                                                            overlayViews[eye].viewProjection, at, tw, th, crop, W, H,
+                                                            grade.tangents[eye][0], grade.tangents[eye][1],
+                                                            grade.tangents[eye][2], grade.tangents[eye][3], targets[eye].width,
+                                                            targets[eye].height, cards.rect[cards.count][eye],
+                                                            cards.crop[cards.count][eye]);
+                                                    if (both) {
+                                                        ++cards.count;
+                                                        ++(headLocked ? hudNow : markerNow);
+                                                    }
+                                                }
+                                            hf.hudLast = hudNow;
+                                            hf.markerLast = markerNow;
+                                            hf.hudDrawn += hudNow;
+                                            hf.markerDrawn += markerNow;
                                         }
                                         layerLast = cards.count;
                                         if (cards.count) {
@@ -19204,6 +19341,54 @@ DWORD runBody() {
                                               overlay.cardsFault().c_str());
                                     game_prompts::note(line);
                                     consoleLine(line);
+                                    { // HERO VR 0.0.84 HUD FIX: which camera won, and what was drawn where
+                                        const auto& hf = hudFixState;
+                                        const auto& k = hf.tracker.counts();
+                                        uint32_t hudSlots = 0, markerSlots = 0, edgeSlots = 0, depthSlots = 0;
+                                        for (const auto& slot : hf.tracker.slots()) {
+                                            if (!slot.used)
+                                                continue;
+                                            if (slot.edge)
+                                                ++edgeSlots;
+                                            else if (slot.hud)
+                                                ++hudSlots;
+                                            else {
+                                                ++markerSlots;
+                                                depthSlots += slot.depthKnown;
+                                            }
+                                        }
+                                        const uint32_t src = hudSourceNow.load();
+                                        char scores[260]{};
+                                        size_t at = 0;
+                                        for (uint32_t c = 0; c < hud084::candidates && at < sizeof(scores) - 32; ++c)
+                                            at += static_cast<size_t>(sprintf_s(scores + at, sizeof(scores) - at, "%s%s %.2f/%u",
+                                                                                c ? ", " : "", hud084::candidateName(c),
+                                                                                hf.calib.score(c), hf.calib.samples(c)));
+                                        char hudLine[700];
+                                        sprintf_s(hudLine,
+                                                  "HERO VR 0.0.84 HUD FIX (TEST): hud_fix %s, hud_source %s, hud_frame_size %u%%; camera %s "
+                                                  "(switches %u, evidence %u reads; scores deg/samples: %s); reads paired %llu, "
+                                                  "unpaired %llu; now %u HUD / %u marker / %u edge pieces (%u with a crossed "
+                                                  "depth; crossed %llu, far %llu); votes HUD %llu marker %llu; crops moved to "
+                                                  "the newest frame %llu of %llu; drawn now %u HUD, %u marker; total %llu HUD, "
+                                                  "%llu marker",
+                                                  hudFixNow.load() == hud084::fixOn ? "on" : "off (0.0.83 cards)",
+                                                  src == hud084::sourceGame ? "game" : src == hud084::sourceHead ? "head" : "auto",
+                                                  hudSizeNow.load(), hud084::candidateName(hf.calib.chosen()),
+                                                  hf.calib.switches(), hf.calib.informative(), scores,
+                                                  static_cast<unsigned long long>(hf.readsPaired),
+                                                  static_cast<unsigned long long>(hf.readsUnpaired), hudSlots, markerSlots,
+                                                  edgeSlots, depthSlots, static_cast<unsigned long long>(k.crossed),
+                                                  static_cast<unsigned long long>(k.pushedFar),
+                                                  static_cast<unsigned long long>(k.votesHud),
+                                                  static_cast<unsigned long long>(k.votesMarker),
+                                                  static_cast<unsigned long long>(hf.cropsPredicted),
+                                                  static_cast<unsigned long long>(hf.cropsTotal), hf.hudLast, hf.markerLast,
+                                                  static_cast<unsigned long long>(hf.hudDrawn),
+                                                  static_cast<unsigned long long>(hf.markerDrawn));
+                                        game_prompts::note(hudLine);
+                                        consoleLine(hudLine);
+                                    }
                                 }
                             }
                             const uint64_t promptNowMs = GetTickCount64();
@@ -19920,6 +20105,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyBossGate(void* v) { return se
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyUiDump(void* v) { return setLive(v, 0, 1, 5645, uiDumpNow, asU32); }
 // HERO VR 0.0.78 cut21 PROMPT LAYER (CANDIDATE): live.txt prompt_layer, 0 on, 1 off.
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyPromptLayer(void* v) { return setLive(v, 0, 1, 5646, promptLayerNow, asU32); }
+// HERO VR 0.0.84 HUD FIX (TEST): live.txt hud_fix (0 on, 1 off), hud_source (0 auto, 1 game, 2 head), hud_frame_size (60-150 %).
+extern "C" __declspec(dllexport) DWORD WINAPI SpidyHudFix(void* v) { return setLive(v, 0, 1, 5841, hudFixNow, asU32); }
+extern "C" __declspec(dllexport) DWORD WINAPI SpidyHudSource(void* v) { return setLive(v, 0, 2, 5842, hudSourceNow, asU32); }
+extern "C" __declspec(dllexport) DWORD WINAPI SpidyHudFrameSize(void* v) {
+    return setLive(v, hud084::sizeLow, hud084::sizeHigh, 5843, hudSizeNow, asU32);
+}
 // HERO VR 0.0.79.1 web-mechanics test: live.txt webline_gesture, 0 on, 1 off, 2 anywhere (webline_native::Mode).
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyWeblineGesture(void* v) { return setLive(v, 0, 2, 5647, weblineGestureNow, asU32); }
 // 0.0.82 WEBLINE MODES: live.txt webline_mode (0 grip, 1 wrists, 2 twohand) and webline_hold_ms (150-2000, WRISTS' hold).

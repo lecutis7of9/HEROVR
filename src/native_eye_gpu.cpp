@@ -23,6 +23,7 @@
 #include "spidy/taa_jitter.hpp"
 #include "spidy/taa_still.hpp"
 #include "spidy/ui_dump.hpp"
+#include "spidy/hud084.hpp" // 0.0.84 HUD FIX: the shared clock
 #include "spidy/prompt_layer.hpp"
 #include "spidy/smaa/area_tex.h"
 #include "spidy/smaa/search_tex.h"
@@ -6239,6 +6240,7 @@ struct LayerReadback {
     ComPtr<ID3D12Resource> buffer;
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT layout{};
     uint64_t fence{};
+    uint64_t sourceUs{}; // 0.0.84 HUD FIX: when the layer was copied for this read-back (hud084::nowUs)
     uint32_t width{}, height{};
     bool pending{};
 };
@@ -6254,6 +6256,7 @@ std::vector<Retired> retiredLayer;
 std::mutex layerGridLock; // the grid only
 prompt_layer::Grid layerGrid;
 uint64_t layerGridMs{};
+std::atomic<uint64_t> layerCopyUs{}; // 0.0.84 HUD FIX: when the colour copy the cards draw from was last made
 std::atomic<uint32_t> layerWhy{};
 std::atomic<bool> layerVerified{};  // layerResource is the layer (its alpha read back and isLayer), not a candidate
 std::vector<UiTarget> layerCandidates; // a find's, best first; the present thread's
@@ -6441,6 +6444,7 @@ bool readLayerMasks(uint64_t now) {
             continue; // a candidate's: checked by captureLayer, not drawn
         std::lock_guard gridLock(layerGridLock);
         layerGrid = grid;
+        layerGrid.captureUs = r.sourceUs; // 0.0.84 HUD FIX: the frame these pieces are of
         layerGridMs = now;
     }
     return got;
@@ -6559,8 +6563,13 @@ void captureLayer(uint64_t now) {
     for (UINT i = 0; i < barriers; ++i)
         std::swap(b[i].Transition.StateBefore, b[i].Transition.StateAfter);
     originalBarrier(slot->list.Get(), barriers, b);
+    const uint64_t copiedUs = spidy::hud084::nowUs(); // 0.0.84 HUD FIX: on the game's queue now, after its frame
     if (!submitCommands(*slot))
         return;
+    if (verified)
+        layerCopyUs.store(copiedUs, std::memory_order_relaxed);
+    if (mask)
+        mask->sourceUs = copiedUs;
     if (mask) {
         mask->fence = slot->fence;
         mask->pending = true;
@@ -6820,7 +6829,11 @@ bool latestPromptLayer(Screen& out, prompt_layer::Grid& grid, uint64_t maxAgeMs)
         layerGrid.width != out.width || layerGrid.height != out.height)
         return false;
     grid = layerGrid;
+    grid.stamp = layerGridMs; // 0.0.84 HUD FIX: a new stamp is a fresh read
     return true;
+}
+uint64_t promptLayerCopyUs() {
+    return layerCopyUs.load(std::memory_order_relaxed);
 }
 std::string promptLayerLine() {
     const auto n = [](uint64_t v) { return std::to_string(v); };

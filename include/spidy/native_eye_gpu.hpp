@@ -299,6 +299,8 @@ bool takeUiDump(uint32_t& reason, std::vector<UiShot>& shots, std::string& line)
 // copy (PIXEL_SHADER_RESOURCE, premultiplied RGBA8) and the grid when both are fresh; promptLayerLine one log line.
 void wantPromptLayer(bool wanted);
 bool latestPromptLayer(Screen& out, prompt_layer::Grid& grid, uint64_t maxAgeMs);
+// 0.0.84 HUD FIX: when the colour copy latestPromptLayer hands out was last made (hud084::nowUs; 0 never).
+uint64_t promptLayerCopyUs();
 std::string promptLayerLine();
 // HERO VR 0.0.77 CUT7 FPS: whether the see-through models are drawn now (the eyes' depth watched only then).
 void sceneDepthInUse(bool used);

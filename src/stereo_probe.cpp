@@ -34,6 +34,7 @@
 #include "spidy/view_gates.hpp"
 #include "spidy/window_probe.hpp"
 #include "spidy/recording_fov.hpp"
+#include "spidy/hud084.hpp" // HERO VR 0.0.84 HUD FIX: each frame's cameras for the UI layer's pieces
 #include <MinHook.h>
 #include <atomic>
 #include <cmath>
@@ -78,6 +79,35 @@ std::atomic<uint64_t> cameraMoves{};
 std::atomic<uint64_t> cameraSamples{};
 }
 using native_view::Descriptor;
+// HERO VR 0.0.84 HUD FIX (hud084.hpp): each frame's stock camera (the game's own: pose and lens) and the head view it
+// is replaced with, time-stamped at the frame's main-view submit, so the prompt layer's pieces are read through the
+// camera of their own frame (82.1 read them through the newest pose and a guessed lens). Read-only; a lock apart.
+namespace {
+SRWLOCK hud084Lock = SRWLOCK_INIT;
+spidy::hud084::CameraRing hud084Ring;
+}
+uint64_t spidy::hud084::nowUs() {
+    static const int64_t frequency = [] {
+        LARGE_INTEGER f{};
+        QueryPerformanceFrequency(&f);
+        return f.QuadPart > 0 ? f.QuadPart : 1;
+    }();
+    LARGE_INTEGER c{};
+    QueryPerformanceCounter(&c);
+    return static_cast<uint64_t>(c.QuadPart / frequency) * 1000000ull +
+           static_cast<uint64_t>(c.QuadPart % frequency) * 1000000ull / static_cast<uint64_t>(frequency);
+}
+void spidy::hud084::noteCameras(const CameraSample& sample) {
+    AcquireSRWLockExclusive(&hud084Lock);
+    hud084Ring.push(sample);
+    ReleaseSRWLockExclusive(&hud084Lock);
+}
+bool spidy::hud084::cameraAt(uint64_t us, uint32_t lag, CameraSample& out) {
+    AcquireSRWLockShared(&hud084Lock);
+    const bool found = hud084Ring.at(us, lag, out);
+    ReleaseSRWLockShared(&hud084Lock);
+    return found;
+}
 // NEAR CLIP's near plane for the head's and the eyes' lenses in immersive VR
 // (near_clip.hpp), metres: the XR worker sets it, each frame's lenses read it.
 std::atomic<float> nearClip{.02f};
@@ -2780,6 +2810,17 @@ void submit(void* view, const Descriptor* incoming) {
             native_address_finder::noteView(0, stock);
         if (replaced)
             native_address_finder::noteView(1, aligned);
+        // HERO VR 0.0.84 HUD FIX: this frame's cameras, kept for the UI layer's pieces (hud084.hpp). Never throws.
+        {
+            hud084::CameraSample sample;
+            sample.us = hud084::nowUs();
+            if (native_view::valid(stock))
+                sample.cam[0] = hud084::makeCamera(stock.pose(), &stock.values[0x400 / 4]);
+            if (replaced)
+                sample.cam[1] = hud084::makeCamera(aligned.pose(), &aligned.values[0x400 / 4]);
+            if (sample.cam[0].valid || sample.cam[1].valid)
+                hud084::noteCameras(sample);
+        }
         if (replaced) {
             originalSubmit(view, &aligned);
             return;

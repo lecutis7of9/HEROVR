@@ -22,8 +22,8 @@ class Toggle(unittest.TestCase):
         self.assertIn('return "GAME WALL ANIMS";', w)
         self.assertIn('r.gameWallAnims = true;', w)
         h = src('include/spidy/wrist_hud.hpp')
-        self.assertIn('controls = 256', h)
-        self.assertIn('Control::swingKick) == controls - 1', h)
+        self.assertIn('controls = 258', h)
+        self.assertIn('Control::windowFix) == controls - 1', h)
 
     def test_off_is_the_default_and_persisted(self):
         self.assertIn('game_wall_anims', L.SETTINGS)

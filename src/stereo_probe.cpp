@@ -753,11 +753,11 @@ constexpr bool farWindowsCandidateWrite = false;
 std::atomic<uint64_t> farWindowsCalls{}, farWindowsWrites{};
 std::atomic<float> farWindowsGame{}, farWindowsOurs{};
 // HERO VR 0.0.85 WINDOWS (TEST, window_fix085.hpp): ONE raised full-model distance (+88 of the impostor query block)
-// for the game view and both eyes alike, never the eyes alone (Update 38.3's flicker). live.txt window_fix (0 on, the
-// default; 1 off: the game's own distance, as 0.0.83) and window_reach (100-400 percent, 200 by default). Only where
+// for the game view and both eyes alike, never the eyes alone (Update 38.3's flicker). live.txt window_fix (1 off, the
+// 0.0.85 default: the game's own distance, as 0.0.83; 0 on) and window_reach (100-400 percent, 200 by default). Only where
 // farWindowsReady (the query's prologue and both +88 stores byte-checked). Counters for the 10 s log line.
 namespace wf085 {
-std::atomic<uint32_t> fix{spidy::window_fix085::fixOn}, percent{spidy::window_fix085::reachDefault};
+std::atomic<uint32_t> fix{spidy::window_fix085::fixDefault}, percent{spidy::window_fix085::reachDefault};
 std::atomic<uint32_t> largestBits{};      // largest game distance seen since the last log (float bits; positive)
 std::atomic<uint64_t> queries[spidy::window_fix085::views]{}, writes[spidy::window_fix085::views]{},
     active[spidy::window_fix085::views]{}, other{};
@@ -4907,6 +4907,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyWindowReach(void* v) {
     wf085::percent = static_cast<uint32_t>(value);
     return 0;
 }
+// HERO VR 0.0.85 WINDOW FIX: live.txt window_fix as it runs now (0 on, 1 off) - the wrist row VR SETTINGS > GRAPHICS >
+// WINDOW FIX reads it, and flips it with SpidyWindowFix above.
+extern "C" uint32_t SpidyWindowFixNow() { return wf085::fix.load(); }
 // The counts since the last call (the 10 s log line, game_xr.cpp), then starts the next window.
 extern "C" void SpidyWindowFixStats(spidy::window_fix085::Stats* out) {
     namespace w = spidy::window_fix085;

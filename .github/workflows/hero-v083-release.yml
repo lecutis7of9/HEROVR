@@ -1,7 +1,7 @@
 name: HERO VR 0.0.83 public release - Classic and Performance
 on:
   push:
-    branches: [experiment/083-slingshot, main]
+    branches: [release/083-never]
   workflow_dispatch:
 permissions:
   contents: write

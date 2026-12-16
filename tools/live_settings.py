@@ -686,20 +686,20 @@ SETTINGS = {
     'prompt_layer': ((0, 1), 'SpidyPromptLayer', "PROMPT LAYER {} (0 on, the default: in VR play the game's own button "
                      "prompts, waypoint and markers show as small cards where the game puts them, cut from its UI "
                      "layer, never the whole screen; 1 off) - live, no restart needed"),
-    # HERO VR 0.0.84 HUD FIX (include/spidy/hud084.hpp), TEST
-    'hud_fix': ((0, 1), 'SpidyHudFix', "HUD FIX {} (0 on, the default: the game's health / focus / minimap / abilities "
-                "HUD held still on one fixed frame in your view, and its world markers - objective, waypoints, zip "
-                "points, enemy icons, prompts - pinned to their place in the world; 1 off: the 0.0.83 cards) - live, no "
+    # HERO VR 0.0.85 HUD FIX (include/spidy/hud084.hpp). Wrist row HUD FIX (VR SETTINGS > GRAPHICS). Live; kept in live.txt.
+    'hud_fix': ((0, 1), 'SpidyHudFix', "HUD FIX {} (1 off, the default in 0.0.85: the 0.0.83 cards; 0 on: the game's health / "
+                "focus / minimap / abilities HUD held still on one fixed frame in your view, and its world markers - "
+                "objective, waypoints, zip points, enemy icons, prompts - pinned to their place in the world) - live, no "
                 "restart needed"),
     'hud_source': ((0, 2), 'SpidyHudSource', "HUD SOURCE {} (which camera the game's UI is read through: 0 auto, the "
                    "default, measured while you play; 1 game: the game's own camera; 2 head: the headset view) - live, "
                    "no restart needed"),
     'hud_frame_size': ((60, 150), 'SpidyHudFrameSize', "HUD FRAME SIZE {} (the in-view HUD frame's size in percent, 60-150, the default "
                  "100) - live, no restart needed"),
-    # HERO VR 0.0.85 WINDOWS (include/spidy/window_fix085.hpp), TEST
-    'window_fix': ((0, 1), 'SpidyWindowFix', "WINDOW FIX {} (0 on, the default: far buildings keep their lit night "
-                   "windows out to window_reach, one distance for the game view and both eyes; 1 off: the game's own "
-                   "distance, as 0.0.83) - live, no restart needed"),
+    # HERO VR 0.0.85 WINDOW FIX (include/spidy/window_fix085.hpp). Wrist row WINDOW FIX (VR SETTINGS > GRAPHICS). Live; kept.
+    'window_fix': ((0, 1), 'SpidyWindowFix', "WINDOW FIX {} (1 off, the default in 0.0.85: the game's own distance, as "
+                   "0.0.83; 0 on: far buildings keep their lit night windows out to window_reach, one distance for the "
+                   "game view and both eyes) - live, no restart needed"),
     'window_reach': ((100, 400), 'SpidyWindowReach', "WINDOW REACH {} (how far lit windows reach, percent of the game's "
                      "145 m, 100-400, the default 200; higher costs GPU) - live, no restart needed"),
     'boss_damage': ((0, 2), 'SpidyBossDamage', "BOSS DAMAGE {} (the other heroes' own attacks - THOR's lightning, "
@@ -1494,7 +1494,9 @@ PERSISTED = ('web_width', 'web_speed', 'aa', 'history', 'reach', 'monitor', 'sha
              'webline_gesture',  # 0.0.81: the hologram's WEBLINES (live), ON the default, kept in live.txt
              'webline_mode',  # 0.0.82: the hologram's WEBLINE MODE (live), GRIP the default, kept in live.txt
              'slingshot',  # 0.0.83: the hologram's SLINGSHOT (live), ON the default, kept in live.txt
-             'swing_kick')  # 0.0.83: the hologram's SWING KICK (live), OFF the default, kept in live.txt
+             'swing_kick',  # 0.0.83: the hologram's SWING KICK (live), OFF the default, kept in live.txt
+             'hud_fix',  # 0.0.85: the hologram's HUD FIX (live), OFF the default, kept in live.txt
+             'window_fix')  # 0.0.85: the hologram's WINDOW FIX (live), OFF the default, kept in live.txt
 # Update 23: live.txt-only settings (no hologram control) also applied when a session starts, so they keep.
 START_ONLY = ('web_start', 'trail')  # Update 34.2: trail kept from live.txt
 # Update 37: every new live.txt setting applies at the start too (a file written before the launch
@@ -1602,12 +1604,14 @@ START_ONLY = START_ONLY + ('boss_y_card',)  # HERO VR 0.0.78 cut15: kept between
 START_ONLY = START_ONLY + ('boss_gate',)  # HERO VR 0.0.78 cut16: kept between sessions
 START_ONLY = START_ONLY + ('ui_dump',)  # HERO VR 0.0.78 cut18: kept between sessions
 START_ONLY = START_ONLY + ('prompt_layer',)  # HERO VR 0.0.78 cut21: kept between sessions
-START_ONLY = START_ONLY + ('hud_fix', 'hud_source', 'hud_frame_size')  # HERO VR 0.0.84 HUD FIX: kept between sessions
-START_ONLY = START_ONLY + ('window_fix', 'window_reach')  # HERO VR 0.0.85 WINDOWS: kept between sessions
+START_ONLY = START_ONLY + ('hud_source', 'hud_frame_size')  # HERO VR 0.0.85 HUD FIX: kept between sessions (hud_fix: PERSISTED)
+START_ONLY = START_ONLY + ('window_reach',)  # HERO VR 0.0.85 WINDOW FIX: kept between sessions (window_fix: PERSISTED)
 START_ONLY = START_ONLY + ('webline_hold_ms',)  # 0.0.82 WEBLINE MODES: WRISTS' hold, kept between sessions
 # The mod's wrist_hud::Control numbers (include/spidy/wrist_hud.hpp) of the settings, and the
 # SpidyHudSettings selector that reads each back.
-CONTROL_KEYS = {2: 'swing_kick',  # 0.0.83: VR SETTINGS > BODY AND VIEW > SWING KICK (bit 2: the page buttons never set one), live, kept in live.txt
+CONTROL_KEYS = {0: 'hud_fix',  # 0.0.85: VR SETTINGS > GRAPHICS > HUD FIX (bit 0: Control::none never sets one), live, kept in live.txt
+                1: 'window_fix',  # 0.0.85: VR SETTINGS > GRAPHICS > WINDOW FIX (bit 1: the previous-page press never sets one), live, kept in live.txt
+                2: 'swing_kick',  # 0.0.83: VR SETTINGS > BODY AND VIEW > SWING KICK (bit 2: the page buttons never set one), live, kept in live.txt
                 3: 'slingshot',  # 0.0.83: VR SETTINGS > BODY AND VIEW > SLINGSHOT (bit 3: the recalibrate press never sets one), live, kept in live.txt
                 4: 'web_width', 5: 'web_speed', 6: 'aa', 7: 'history', 8: 'reach', 9: 'monitor',
                 10: 'supersample', 11: 'sharpen', 12: 'reticles', 13: 'hud_height', 14: 'hud_scale',
@@ -1626,7 +1630,8 @@ SELECTOR = {'web_width': 0, 'web_speed': 0, 'aa': 1, 'history': 1, 'reach': 1, '
             'sharpen': 4, 'reticles': 4, 'hud_height': 5, 'hud_scale': 5, 'hud_text': 5, 'hud_theme': 5,
             'hud_text_color': 5, 'web_style': 6, **{key: 6 for key in WEB_COLOR_KEYS},
             'music_volume': 7, 'music_visualizer': 7, 'music_track': 7, 'lens_flares': 10,
-            'mirror_view': 10, 'vr_jitter': 10, 'game_wall_anims': 10, 'webline_marker': 10, 'webline_gesture': 10, 'webline_mode': 10, 'slingshot': 10, 'swing_kick': 10}
+            'mirror_view': 10, 'vr_jitter': 10, 'game_wall_anims': 10, 'webline_marker': 10, 'webline_gesture': 10, 'webline_mode': 10, 'slingshot': 10, 'swing_kick': 10,
+            'hud_fix': 10, 'window_fix': 10}
 CHANGED_SELECTOR = 3
 MARKER = 1 << 30
 SUPERSAMPLES = (100, 200)
@@ -1658,7 +1663,9 @@ def decode_hud_settings(selector, code):
                 'webline_gesture': ('on', 'off')[code >> 7 & 1],  # 0.0.81: WEBLINES (bit 7, 1 off)
                 'webline_mode': ('grip', 'wrists', 'twohand')[min(code >> 8 & 3, 2)],  # 0.0.82: WEBLINE MODE (bits 8-9)
                 'slingshot': ('on', 'off')[code >> 10 & 1],
-                'swing_kick': ('off', 'on')[code >> 11 & 1]}  # 0.0.83: SLINGSHOT (bit 10, 1 off), SWING KICK (bit 11, 1 on)
+                'swing_kick': ('off', 'on')[code >> 11 & 1],  # 0.0.83: SLINGSHOT (bit 10, 1 off), SWING KICK (bit 11, 1 on)
+                'hud_fix': ('off', 'on')[code >> 12 & 1],  # 0.0.85: HUD FIX (bit 12, 1 on)
+                'window_fix': ('off', 'on')[code >> 13 & 1]}  # 0.0.85: WINDOW FIX (bit 13, 1 on)
     if selector == CHANGED_SELECTOR:
         changed = {CONTROL_KEYS[bit]: True for bit in CONTROL_KEYS if code >> bit & 1}
         if changed.pop('web_color', None):

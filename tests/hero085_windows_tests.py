@@ -22,13 +22,15 @@ class Windows085(unittest.TestCase):
         self.assertEqual(L.export_value('window_fix', 'off'), 1)
         self.assertEqual(L.export_value('window_fix', 'on'), 0)
         self.assertTrue(L.parse('window_reach = 900\n')[1])
+        self.assertIn('window_fix', L.PERSISTED)  # 0.0.85: the wrist row WINDOW FIX writes it back
+        self.assertIn('window_reach', L.START_ONLY)
         for key in ('window_fix', 'window_reach'):
-            self.assertIn(key, L.START_ONLY)
             self.assertTrue(L.SETTINGS[key][2].endswith('- live, no restart needed'))
 
     def test_wiring(self):
         p = src('src/stereo_probe.cpp')
-        self.assertIn('fix{spidy::window_fix085::fixOn}, percent{spidy::window_fix085::reachDefault}', p)  # on, 200 %
+        self.assertIn('fix{spidy::window_fix085::fixDefault}, percent{spidy::window_fix085::reachDefault}', p)  # 0.0.85: off, 200 %
+        self.assertIn('inline constexpr uint32_t fixDefault = fixOff;', src('include/spidy/window_fix085.hpp'))
         q = p[p.index('void* impostorQueries(void* view, void* cull) {'):]
         q = q[:q.index('\n}\n')]
         self.assertIn('if (windowFix(view, result))', q)
@@ -46,7 +48,7 @@ class Windows085(unittest.TestCase):
         self.assertEqual(p.count("return 4851;"), 1)
         self.assertEqual(p.count("return 4852;"), 1)
         g = src('src/game_xr.cpp')
-        self.assertIn('HERO VR 0.0.85 WINDOWS (TEST): window_fix %s, window_reach %u%%', g)
+        self.assertIn('HERO VR 0.0.85 WINDOWS: window_fix %s, window_reach %u%%', g)
         self.assertIn('windowNow - windowLogAt >= 10000', g)
 
     def test_tag(self):

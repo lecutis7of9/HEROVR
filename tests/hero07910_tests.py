@@ -44,8 +44,8 @@ class WeblineMarker(unittest.TestCase):
     def test_wiring(self):
         h = src('include/spidy/wrist_hud.hpp')
         self.assertIn('weblineMarker, // 79.10 WEB LINE MARKER', h)
-        self.assertIn('Control::swingKick) == controls - 1', h)
-        self.assertIn('controls = 256', h)
+        self.assertIn('Control::windowFix) == controls - 1', h)
+        self.assertIn('controls = 258', h)
         w = src('src/wrist_hud.cpp')
         self.assertIn('C::gameWallAnims, C::weblineMarker, C::weblineGesture, C::weblineMode, C::slingshot, C::swingKick, C::combatCalibLook', w)
         self.assertIn('r.weblineMarker = true;', w)
@@ -103,8 +103,8 @@ class WeblineModes(unittest.TestCase):  # 0.0.82 experimental test
 
     def test_wiring(self):
         h = src('include/spidy/wrist_hud.hpp')
-        self.assertIn('Control::swingKick) == controls - 1', h)
-        self.assertIn('controls = 256', h)
+        self.assertIn('Control::windowFix) == controls - 1', h)
+        self.assertIn('controls = 258', h)
         w = src('src/wrist_hud.cpp')
         self.assertIn('return "WEBLINE MODE";', w)
         self.assertIn('C::weblineGesture, C::weblineMode, C::slingshot, C::swingKick, C::combatCalibLook', w)

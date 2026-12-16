@@ -714,6 +714,10 @@ const char* labelOf(Control c) {
         return "SLINGSHOT";
     case Control::swingKick:
         return "SWING KICK";
+    case Control::hudFix:
+        return "HUD FIX";
+    case Control::windowFix:
+        return "WINDOW FIX";
     case Control::flyMode:
         return "FLY MODE";
     case Control::flyVignette:
@@ -997,7 +1001,7 @@ constexpr SectionDef vrSections[] = {
     // address_finder; WEB BALL TEST and FOVEATED FPS (test presses); FOVEATED DEBUG fovea_debug.
     {"GRAPHICS", C::farShadows, C::none, "SHADOWS ", "", nullptr, -1,
      {C::farShadows, C::reach, C::combatFarWindows, C::combatCullMargin, C::combatShadowMatch, C::combatLightHold,
-      C::combatLightChecks, C::eyeBloom, C::monitor, C::vrJitter}}, // 79.2b: + EYE JITTER (vr_jitter)
+      C::combatLightChecks, C::eyeBloom, C::monitor, C::vrJitter, C::hudFix, C::windowFix}}, // 79.2b: + EYE JITTER (vr_jitter); 0.0.85: + HUD FIX, WINDOW FIX
     {"PERFORMANCE", C::combatAutoPerf, C::none, "AUTO ", "", nullptr, -1,
      {C::combatAutoPerf, C::combatPerfTarget, C::combatPerfFloor, C::combatPerfStatus, C::foveated, C::foveaInner}},
 };
@@ -2603,6 +2607,8 @@ std::string buttonValue(const View& view, Control c) {
            : c == Control::weblineMode ? std::string(view.weblineMode == 2 ? "TWO HAND" : "GRIP")
            : c == Control::slingshot ? std::string(view.slingshot ? "ON" : "OFF")
            : c == Control::swingKick ? std::string(view.swingKick ? "ON" : "OFF")
+           : c == Control::hudFix ? std::string(view.hudFix ? "ON" : "OFF")
+           : c == Control::windowFix ? std::string(view.windowFix ? "ON" : "OFF")
            : c == Control::flyMode      ? std::string(extras385::fly::speedName(view.flyMode))
            : c == Control::flyVignette  ? std::string(view.flyVignette ? "ON" : "OFF")
            : c == Control::flyRoll      ? std::string(extras385::fly::rollName(view.flyRoll))
@@ -3511,6 +3517,10 @@ const char* helpText(Control c) {
         return "ON: on the ground, hold both grips, pull both hands back, let go to launch.";
     case Control::swingKick:
         return "ON: swinging near a foe, the free hand's trigger sends the game's kick.";
+    case Control::hudFix:
+        return "ON: the HUD holds still and map icons stay put; OFF, the default.";
+    case Control::windowFix:
+        return "ON: far night windows stay lit, at some GPU cost; OFF, the default.";
     case Control::vrJitter:
         return "Each press: OFF > LOW > MED > FULL. OFF holds the eyes' TAA still (no far shake, rougher edges); FULL is the biggest sample walk (sharpest, far buildings may shake).";
     case Control::flyMode:
@@ -3909,6 +3919,10 @@ const char* shortName(Control c) {
         return "SLINGSHOT";
     case Control::swingKick:
         return "KICK";
+    case Control::hudFix:
+        return "HUD FIX";
+    case Control::windowFix:
+        return "WINDOW FIX";
     case Control::flyMode:
         return "FLY";
     case Control::flyVignette:
@@ -4647,6 +4661,12 @@ Menu::Result Menu::update(const Input& in, Settings& settings) {
                 break;
             case Control::swingKick:
                 r.swingKick = true;
+                break;
+            case Control::hudFix:
+                r.hudFix = true;
+                break;
+            case Control::windowFix:
+                r.windowFix = true;
                 break;
             case Control::flyMode:
                 r.flyMode = true;

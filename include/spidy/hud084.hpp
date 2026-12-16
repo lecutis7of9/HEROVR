@@ -44,8 +44,10 @@
 #include <cstdint>
 
 namespace spidy::hud084 {
-// live.txt hud_fix (SpidyHudFix 5841): 0 on (the default), 1 off (0.0.83's head-locked cut21 cards, unchanged).
+// live.txt hud_fix (SpidyHudFix 5841): 0 on, 1 off (0.0.83's head-locked cut21 cards, unchanged; the 0.0.85 default
+// until it is tried in a headset - the wrist row VR SETTINGS > GRAPHICS > HUD FIX turns it on).
 enum Fix : uint32_t { fixOn = 0, fixOff = 1 };
+inline constexpr uint32_t fixDefault = fixOff;
 // live.txt hud_source (SpidyHudSource 5842): which camera the game's UI layer is read through. 0 auto (scored live),
 // 1 game (its stock camera), 2 head (the head view the mod gives the engine).
 enum Source : uint32_t { sourceAuto = 0, sourceGame = 1, sourceHead = 2 };

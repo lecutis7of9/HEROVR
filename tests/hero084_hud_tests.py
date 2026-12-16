@@ -25,14 +25,17 @@ class HudFix084(unittest.TestCase):
         self.assertEqual(L.export_value('hud_fix', 'off'), 1)
         self.assertEqual(L.export_value('hud_source', 'head'), 2)
         self.assertTrue(L.parse('hud_frame_size = 400\n')[1])
-        for key in ('hud_fix', 'hud_source', 'hud_frame_size'):
+        self.assertIn('hud_fix', L.PERSISTED)  # 0.0.85: the wrist row HUD FIX writes it back
+        for key in ('hud_source', 'hud_frame_size'):
             self.assertIn(key, L.START_ONLY)
+        for key in ('hud_fix', 'hud_source', 'hud_frame_size'):
             self.assertTrue(L.SETTINGS[key][2].endswith('- live, no restart needed'))
         g = src('src/game_xr.cpp')
         self.assertIn('SpidyHudFix(void* v) { return setLive(v, 0, 1, 5841, hudFixNow', g)
         self.assertIn('SpidyHudSource(void* v) { return setLive(v, 0, 2, 5842, hudSourceNow', g)
         self.assertIn('setLive(v, hud084::sizeLow, hud084::sizeHigh, 5843, hudSizeNow', g)
-        self.assertIn('hudFixNow{hud084::fixOn}', g)  # on by default
+        self.assertIn('hudFixNow{hud084::fixDefault}', g)  # 0.0.85: off by default
+        self.assertIn('inline constexpr uint32_t fixDefault = fixOff;', src('include/spidy/hud084.hpp'))
         for n in ('5841', '5842', '5843'):
             self.assertEqual(len(re.findall(r'\b%s\b' % n, g)), 1)
 
@@ -52,7 +55,7 @@ class HudFix084(unittest.TestCase):
         self.assertIn('hud084::cropShift(newest.cam[hyp], slot.world, slot.box, du, dv)', g)
         self.assertIn('hud084::hudPoint(headNow, b.cu(), b.cv(), aspect, size)', g)
         self.assertIn('overlayViews[eye].viewProjection, at, tw, th, crop, W, H', g)
-        self.assertIn('HERO VR 0.0.84 HUD FIX (TEST): hud_fix %s', g)
+        self.assertIn('HERO VR 0.0.85 HUD FIX: hud_fix %s', g)
         self.assertNotIn('native_hud::Follow anchorFollow', g)  # no 82.1 lazy panel
         p = src('src/stereo_probe.cpp')
         self.assertIn('sample.cam[0] = hud084::makeCamera(stock.pose(), &stock.values[0x400 / 4]);', p)
@@ -72,7 +75,7 @@ class HudFix084(unittest.TestCase):
 
     def test_tag(self):
         c = src('CMakeLists.txt')
-        self.assertIn('set(HERO_TEST_VERSION "0.0.84"', c)
+        self.assertIn('set(HERO_TEST_VERSION "0.0.85"', c)
         self.assertIn('set(HERO_TEST_NUMBER "1"', c)
         self.assertIn('add_test(NAME hud084 COMMAND spidy_hud084_tests)', c)
         w = src('.github/workflows/hud-084-test.yml')

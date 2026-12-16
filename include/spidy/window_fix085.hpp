@@ -26,7 +26,8 @@
 #include <cstdint>
 
 namespace spidy::window_fix085 {
-inline constexpr uint32_t fixOn = 0, fixOff = 1;                 // live.txt window_fix (0 on, the default; 1 off)
+inline constexpr uint32_t fixOn = 0, fixOff = 1;                 // live.txt window_fix (0 on; 1 off)
+inline constexpr uint32_t fixDefault = fixOff;                   // 0.0.85 public: OFF until tried in a headset (wrist row WINDOW FIX)
 inline constexpr uint32_t reachLow = 100, reachHigh = 400;       // live.txt window_reach, percent of the game's
 inline constexpr uint32_t reachDefault = 200;
 inline constexpr uint32_t viewGame = 0, viewLeft = 1, viewRight = 2, views = 3;

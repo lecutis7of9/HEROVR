@@ -711,6 +711,9 @@ void SpidyMirrorViewRead(spidy::mirror_view::Stats* out);
 void SpidyFarWindowsStats(uint64_t* calls, uint64_t* writes, float* gameMetres, float* ourMetres);
 // HERO VR 0.0.85 WINDOWS (TEST, stereo_probe.cpp, window_fix085.hpp): the counts since the last call.
 void SpidyWindowFixStats(spidy::window_fix085::Stats* out);
+// HERO VR 0.0.85 WINDOW FIX (stereo_probe.cpp): live.txt window_fix as it runs now (0 on, 1 off), and its setter.
+uint32_t SpidyWindowFixNow();
+DWORD WINAPI SpidyWindowFix(void* v);
 uint32_t SpidyEyeLodNow();             // Update 28: EYE LOD, 0 off, 1 on, 2 failed
 uint32_t SpidyEyeLodReason();          // Update 28.1: native_view::EyeLodReason once failed
 DWORD WINAPI SpidyEyeLod(void* on);     // Update 28
@@ -1533,11 +1536,12 @@ std::atomic<uint32_t> uiDumpNow{ui_dump::dumpOff}, uiDumpAsk{}; // cut21: off by
 // as small cards where the game puts them in its view; never the whole layer), 1 off. promptLayerFrame: the VR loop's
 // own, whether it is wanted this frame.
 std::atomic<uint32_t> promptLayerNow{prompt_layer::layerOn};
-// HERO VR 0.0.84 HUD FIX (TEST, include/spidy/hud084.hpp): live.txt hud_fix - 0 on (the default: the HUD - health, focus,
+// HERO VR 0.0.85 HUD FIX (include/spidy/hud084.hpp): live.txt hud_fix - 1 off (the default in 0.0.85, the wrist row
+// VR SETTINGS > GRAPHICS > HUD FIX turns it on), 0 on (the HUD - health, focus,
 // minimap, abilities - held still on one fixed head-locked frame, the world markers read through the game camera of their
 // own frame and pinned in the world), 1 off (0.0.83's cut21 cards exactly). hud_source - 0 auto, 1 game, 2 head (which
 // camera the UI layer is read through). hud_frame_size - the HUD frame's size, percent (60-150, 100 the default).
-std::atomic<uint32_t> hudFixNow{hud084::fixOn}, hudSourceNow{hud084::sourceAuto}, hudSizeNow{hud084::sizeDefault};
+std::atomic<uint32_t> hudFixNow{hud084::fixDefault}, hudSourceNow{hud084::sourceAuto}, hudSizeNow{hud084::sizeDefault};
 // HERO VR 0.0.79.1 web-mechanics test (webline_native.hpp): live.txt webline_gesture - 0 on (the default: grip on a
 // surface, stretch, release on another surface -> the game's own Web Line input, L2 + Y; only while standing, perched
 // or on a wall, so mid-air grip swings are untouched), 1 off, 2 anywhere (airborne too).
@@ -5144,6 +5148,21 @@ DWORD runBody() {
                                     wristChanged |= 1u << 3; // SpidyHudSettings 3 bit 3 (the recalibrate press never sets one), 10 bit 10
                                     message(3, 0, next ? "HEROVR SLINGSHOT: OFF" : "HEROVR SLINGSHOT: ON");
                                     consoleLine(std::string("0.0.83 SLINGSHOT ") + (next ? "OFF" : "ON") + " from the hologram");
+                                }
+                                if (result.hudFix) { // 0.0.85 HUD FIX: the next press flips live.txt hud_fix (0 on, 1 off)
+                                    const uint32_t next = hudFixNow.load() == hud084::fixOn ? hud084::fixOff : hud084::fixOn;
+                                    hudFixNow = next;
+                                    wristChanged |= 1u << 0; // SpidyHudSettings 3 bit 0 (Control::none never sets one), 10 bit 12
+                                    message(3, 0, next == hud084::fixOn ? "HEROVR HUD FIX: ON" : "HEROVR HUD FIX: OFF");
+                                    consoleLine(std::string("0.0.85 HUD FIX ") + (next == hud084::fixOn ? "ON" : "OFF") + " from the hologram");
+                                }
+                                if (result.windowFix) { // 0.0.85 WINDOW FIX: the next press flips live.txt window_fix (0 on, 1 off)
+                                    const uint32_t next = SpidyWindowFixNow() == spidy::window_fix085::fixOn ? spidy::window_fix085::fixOff
+                                                                                                           : spidy::window_fix085::fixOn;
+                                    SpidyWindowFix(reinterpret_cast<void*>(static_cast<uintptr_t>(next)));
+                                    wristChanged |= 1u << 1; // SpidyHudSettings 3 bit 1 (the previous-page press never sets one), 10 bit 13
+                                    message(3, 0, next == spidy::window_fix085::fixOn ? "HEROVR WINDOW FIX: ON" : "HEROVR WINDOW FIX: OFF");
+                                    consoleLine(std::string("0.0.85 WINDOW FIX ") + (next == spidy::window_fix085::fixOn ? "ON" : "OFF") + " from the hologram");
                                 }
                                 if (result.swingKick) { // 0.0.83 SWING KICK: the next press flips live.txt swing_kick (0 off, 1 on)
                                     const uint32_t next = swingKickNow.load() ? 0u : 1u;
@@ -17389,7 +17408,7 @@ DWORD runBody() {
                                     SpidyWindowFixStats(&w);
                                     char windowLine[900];
                                     std::snprintf(windowLine, sizeof windowLine,
-                                                  "HERO VR 0.0.85 WINDOWS (TEST): window_fix %s, window_reach %u%%, query bytes %s, "
+                                                  "HERO VR 0.0.85 WINDOWS: window_fix %s, window_reach %u%%, query bytes %s, "
                                                   "HQ switch %s; queries game/left/right %llu/%llu/%llu (active %llu/%llu/%llu, "
                                                   "other views %llu); game distance game/left/right %.1f/%.1f/%.1f m, ours %.1f m; "
                                                   "writes game/left/right %llu/%llu/%llu; full models on %llu (%s %llu, %s %llu, "
@@ -18875,6 +18894,8 @@ DWORD runBody() {
                                             hud.weblineMode = static_cast<uint8_t>(webline_modes::effectiveMode(weblineModeNow.load())); // 0.0.82
                                             hud.slingshot = slingshotNow.load() == 0 ? 1 : 0; // 0.0.83: 1 ON, 0 OFF
                                             hud.swingKick = swingKickNow.load() ? 1 : 0;      // 0.0.83: 1 ON, 0 OFF (the default)
+                                            hud.hudFix = hudFixNow.load() == hud084::fixOn ? 1 : 0; // 0.0.85: 1 ON, 0 OFF (the default)
+                                            hud.windowFix = SpidyWindowFixNow() == spidy::window_fix085::fixOn ? 1 : 0; // 0.0.85: 1 ON, 0 OFF (the default)
                                             hud.flyMode = flyModeNow.load();
                                             hud.flyVignette = flyVignetteOn.load();
                                             hud.flyRoll = flyRollNow.load();
@@ -19409,7 +19430,7 @@ DWORD runBody() {
                                                                                 hf.calib.score(c), hf.calib.samples(c)));
                                         char hudLine[700];
                                         sprintf_s(hudLine,
-                                                  "HERO VR 0.0.84 HUD FIX (TEST): hud_fix %s, hud_source %s, hud_frame_size %u%%; camera %s "
+                                                  "HERO VR 0.0.85 HUD FIX: hud_fix %s, hud_source %s, hud_frame_size %u%%; camera %s "
                                                   "(switches %u, evidence %u reads; scores deg/samples: %s); reads paired %llu, "
                                                   "unpaired %llu; now %u HUD / %u marker / %u edge pieces (%u with a crossed "
                                                   "depth; crossed %llu, far %llu); votes HUD %llu marker %llu; crops moved to "
@@ -20148,7 +20169,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyBossGate(void* v) { return se
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyUiDump(void* v) { return setLive(v, 0, 1, 5645, uiDumpNow, asU32); }
 // HERO VR 0.0.78 cut21 PROMPT LAYER (CANDIDATE): live.txt prompt_layer, 0 on, 1 off.
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyPromptLayer(void* v) { return setLive(v, 0, 1, 5646, promptLayerNow, asU32); }
-// HERO VR 0.0.84 HUD FIX (TEST): live.txt hud_fix (0 on, 1 off), hud_source (0 auto, 1 game, 2 head), hud_frame_size (60-150 %).
+// HERO VR 0.0.85 HUD FIX: live.txt hud_fix (0 on, 1 off, the default), hud_source (0 auto, 1 game, 2 head), hud_frame_size (60-150 %).
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyHudFix(void* v) { return setLive(v, 0, 1, 5841, hudFixNow, asU32); }
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyHudSource(void* v) { return setLive(v, 0, 2, 5842, hudSourceNow, asU32); }
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyHudFrameSize(void* v) {
@@ -21055,7 +21076,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyHudSettings(void* selector) {
                (weblineGestureNow.load() == webline_native::modeOff ? 1u : 0u) << 7 | // 0.0.81: bit 7 WEBLINES (1 off)
                webline_modes::effectiveMode(weblineModeNow.load()) << 8 | // 0.0.82: bits 8-9 WEBLINE MODE (0 grip, 1 wrists, 2 twohand)
                (slingshotNow.load() ? 1u : 0u) << 10 | // 0.0.83: bit 10 SLINGSHOT (0 on, 1 off)
-               (swingKickNow.load() ? 1u : 0u) << 11;  // 0.0.83: bit 11 SWING KICK (0 off, 1 on)
+               (swingKickNow.load() ? 1u : 0u) << 11 |  // 0.0.83: bit 11 SWING KICK (0 off, 1 on)
+               (hudFixNow.load() == hud084::fixOn ? 1u : 0u) << 12 | // 0.0.85: bit 12 HUD FIX (0 off, 1 on)
+               (SpidyWindowFixNow() == spidy::window_fix085::fixOn ? 1u : 0u) << 13; // 0.0.85: bit 13 WINDOW FIX (0 off, 1 on)
     default:
         return 3970;
     }

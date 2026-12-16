@@ -35,6 +35,7 @@
 #include "spidy/window_probe.hpp"
 #include "spidy/recording_fov.hpp"
 #include "spidy/hud084.hpp" // HERO VR 0.0.84 HUD FIX: each frame's cameras for the UI layer's pieces
+#include "spidy/window_fix085.hpp" // HERO VR 0.0.85 WINDOWS (TEST)
 #include <MinHook.h>
 #include <atomic>
 #include <cmath>
@@ -751,6 +752,46 @@ bool farWindowsReady{};
 constexpr bool farWindowsCandidateWrite = false;
 std::atomic<uint64_t> farWindowsCalls{}, farWindowsWrites{};
 std::atomic<float> farWindowsGame{}, farWindowsOurs{};
+// HERO VR 0.0.85 WINDOWS (TEST, window_fix085.hpp): ONE raised full-model distance (+88 of the impostor query block)
+// for the game view and both eyes alike, never the eyes alone (Update 38.3's flicker). live.txt window_fix (0 on, the
+// default; 1 off: the game's own distance, as 0.0.83) and window_reach (100-400 percent, 200 by default). Only where
+// farWindowsReady (the query's prologue and both +88 stores byte-checked). Counters for the 10 s log line.
+namespace wf085 {
+std::atomic<uint32_t> fix{spidy::window_fix085::fixOn}, percent{spidy::window_fix085::reachDefault};
+std::atomic<uint32_t> largestBits{};      // largest game distance seen since the last log (float bits; positive)
+std::atomic<uint64_t> queries[spidy::window_fix085::views]{}, writes[spidy::window_fix085::views]{},
+    active[spidy::window_fix085::views]{}, other{};
+std::atomic<uint32_t> gameBits[spidy::window_fix085::views]{}, oursBits{};
+// The active view's position (+30), for the HQ switch's distances; written by the game view's query.
+std::atomic<uint32_t> viewX{}, viewY{}, viewZ{};
+std::atomic<bool> viewKnown{};
+std::atomic<uint64_t> hqOn{}, hqOff{}, hqOnBand[spidy::window_fix085::bands]{};
+std::atomic<uint32_t> hqOnFarthestBits{}, hqOffNearestBits{0x7f800000u};
+bool switchHooked{};
+inline uint32_t bitsOf(float f) {
+    uint32_t b;
+    std::memcpy(&b, &f, 4);
+    return b;
+}
+inline float floatOf(uint32_t b) {
+    float f;
+    std::memcpy(&f, &b, 4);
+    return f;
+}
+// For non-negative floats the bit patterns order as the values do.
+inline void raise(std::atomic<uint32_t>& to, float v) {
+    const uint32_t b = bitsOf(v);
+    uint32_t was = to.load(std::memory_order_relaxed);
+    while (b > was && !to.compare_exchange_weak(was, b, std::memory_order_relaxed)) {
+    }
+}
+inline void lower(std::atomic<uint32_t>& to, float v) {
+    const uint32_t b = bitsOf(v);
+    uint32_t was = to.load(std::memory_order_relaxed);
+    while (b < was && !to.compare_exchange_weak(was, b, std::memory_order_relaxed)) {
+    }
+}
+} // namespace wf085
 // The HUD panel (native_hud.hpp): PlayerModelHudFollower's placement 73ab80,
 // on the main thread after the camera submits and before 1920240. It ends in
 // SetTransform 191c0e0 on the panel's render instance, which writes the
@@ -1075,6 +1116,11 @@ uint64_t setupModels(void* context, void* job, void* third, uint64_t fourth, uin
 using WorldFill = void* (*)(void*, void*);
 WorldFill originalWorldFill{};
 void* worldFillHook{};
+// HERO VR 0.0.85 WINDOWS (TEST): the HQ switch 0x2a66ac0(impostor, parts mask), which ImpostorHQModelRegJob calls for
+// the active view; read-only around it (counts and distances), its own byte check, never a reason to start no VR.
+using HqSwitch = bool (*)(void*, uint8_t);
+HqSwitch originalHqSwitch{};
+void* hqSwitchHook{};
 SRWLOCK worldLightLock = SRWLOCK_INIT;
 std::atomic<uint64_t> worldCpuSeenMs{};
 void* worldFill(void* cb, void* job) {
@@ -3173,10 +3219,93 @@ void windowProbe(void* view, void* cull, void* result) {
     InterlockedIncrement64(reinterpret_cast<volatile LONG64*>(&data.sequence));
     ReleaseSRWLockExclusive(&windowProbeLock);
 }
+// HERO VR 0.0.85 WINDOWS (TEST): which of the three views a query is for (0 game, 1 left, 2 right; -1 other), as
+// windowProbe tells them apart.
+int windowFixSlot(uintptr_t at) {
+    if (!at)
+        return -1;
+    if (const int eye = eyeView(at); eye >= 0)
+        return 1 + eye;
+    if (const auto primary = pointer(base + 0xc2ca220); primary && (at == primary || pointer(at + 0x1dc8) == primary))
+        return 0;
+    return -1;
+}
+// The one distance for all three views (window_fix085.hpp). True when it wrote.
+bool windowFix(void* view, void* result) {
+    namespace w = spidy::window_fix085;
+    const auto at = reinterpret_cast<uintptr_t>(view);
+    const int slot = windowFixSlot(at);
+    if (slot < 0) {
+        wf085::other.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
+    wf085::queries[slot].fetch_add(1, std::memory_order_relaxed);
+    if (originalIsActiveView && originalIsActiveView(view))
+        wf085::active[slot].fetch_add(1, std::memory_order_relaxed);
+    if (slot == static_cast<int>(w::viewGame)) {
+        float p[3]{};
+        if (read(at + w::viewPosition, p, sizeof(p)) && std::isfinite(p[0] + p[1] + p[2])) {
+            wf085::viewX.store(wf085::bitsOf(p[0]), std::memory_order_relaxed);
+            wf085::viewY.store(wf085::bitsOf(p[1]), std::memory_order_relaxed);
+            wf085::viewZ.store(wf085::bitsOf(p[2]), std::memory_order_relaxed);
+            wf085::viewKnown.store(true, std::memory_order_relaxed);
+        }
+    }
+    float own{};
+    if (!result || !read(reinterpret_cast<uintptr_t>(result) + 0x88, &own, 4) || !w::usable(own))
+        return false;
+    wf085::gameBits[slot].store(wf085::bitsOf(own), std::memory_order_relaxed);
+    wf085::raise(wf085::largestBits, own);
+    if (!farWindowsReady || !enabled || wf085::fix.load(std::memory_order_relaxed) != w::fixOn)
+        return false;
+    const float ours = w::uniformTarget(own, wf085::floatOf(wf085::largestBits.load(std::memory_order_relaxed)),
+                                        wf085::percent.load(std::memory_order_relaxed));
+    if (!(ours > own))
+        return false;
+    if (!writeFloat(reinterpret_cast<uintptr_t>(result) + 0x88, ours))
+        return false;
+    wf085::writes[slot].fetch_add(1, std::memory_order_relaxed);
+    wf085::oursBits.store(wf085::bitsOf(ours), std::memory_order_relaxed);
+    return true;
+}
+// HERO VR 0.0.85 WINDOWS (TEST): the HQ switch, read-only around the game's own call. A changed mask that is not
+// zero is a building given (part of) its full model; zero, one losing it. Distance from the game view (+30).
+bool hqSwitch(void* impostor, uint8_t mask) {
+    const bool changed = originalHqSwitch(impostor, mask);
+    if (changed && impostor) {
+        namespace w = spidy::window_fix085;
+        float d = -1.f;
+        float p[3]{};
+        if (wf085::viewKnown.load(std::memory_order_relaxed) &&
+            read(reinterpret_cast<uintptr_t>(impostor) + w::impostorPosition, p, sizeof(p)) &&
+            std::isfinite(p[0] + p[1] + p[2])) {
+            const float dx = p[0] - wf085::floatOf(wf085::viewX.load(std::memory_order_relaxed));
+            const float dy = p[1] - wf085::floatOf(wf085::viewY.load(std::memory_order_relaxed));
+            const float dz = p[2] - wf085::floatOf(wf085::viewZ.load(std::memory_order_relaxed));
+            d = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (!std::isfinite(d))
+                d = -1.f;
+        }
+        if (mask) {
+            wf085::hqOn.fetch_add(1, std::memory_order_relaxed);
+            if (d >= 0.f) {
+                wf085::hqOnBand[w::band(d)].fetch_add(1, std::memory_order_relaxed);
+                wf085::raise(wf085::hqOnFarthestBits, d);
+            }
+        } else {
+            wf085::hqOff.fetch_add(1, std::memory_order_relaxed);
+            if (d >= 0.f)
+                wf085::lower(wf085::hqOffNearestBits, d);
+        }
+    }
+    return changed;
+}
 // A view's impostor visibility queries (impostorReach above).
 void* impostorQueries(void* view, void* cull) {
     const auto result = originalImpostorQueries(view, cull);
     windowProbe(view, cull, result);
+    if (windowFix(view, result)) // HERO VR 0.0.85 WINDOWS (TEST): one distance for all three views; nothing else
+        return result;
     float reach{};
     if (result && impostors && enabled && impostorsOn.load(std::memory_order_relaxed) &&
         rested.load(std::memory_order_relaxed) &&
@@ -4506,6 +4635,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyStart(void* value) {
                     sm1FallBack(spidy::sm1style::hookFailed);
                 }
             }
+            // HERO VR 0.0.85 WINDOWS (TEST): the HQ switch counter, its own hook, never a reason to start no VR.
+            {
+                namespace w = spidy::window_fix085;
+                if (entry(w::hqSwitchRva, w::hqSwitchBytes, sizeof(w::hqSwitchBytes))) {
+                    hqSwitchHook = reinterpret_cast<void*>(base + w::hqSwitchRva);
+                    if (MH_CreateHook(hqSwitchHook, reinterpret_cast<void*>(hqSwitch),
+                                      reinterpret_cast<void**>(&originalHqSwitch)) != MH_OK)
+                        hqSwitchHook = nullptr;
+                }
+            }
             // HERO VR 0.0.78 WORLD LIGHT: its own hook, never a reason to start no VR (STUDIO light without it).
             {
                 namespace wl = spidy::world_light;
@@ -4552,6 +4691,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyStart(void* value) {
             temporalAaHook = nullptr;
             sm1FallBack(spidy::sm1style::hookFailed);
         }
+        if (hqSwitchHook) { // HERO VR 0.0.85 WINDOWS (TEST, non-fatal)
+            if (enableHook(hqSwitchHook) != MH_OK) {
+                removeHook(hqSwitchHook);
+                hqSwitchHook = nullptr;
+            }
+        }
+        wf085::switchHooked = hqSwitchHook != nullptr;
         if (worldFillHook) { // HERO VR 0.0.78 WORLD LIGHT (non-fatal)
             if (enableHook(worldFillHook) != MH_OK) {
                 removeHook(worldFillHook);
@@ -4636,7 +4782,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyStop(void*) {
                           endJobHook, initBuffersHook, sizeBuffersHook, renderActorHook, setupModelsHook,
                           isActiveViewHook, impostorQueriesHook, setupDisplayHook, submitHook, renderOffscreenHook,
                           hudPlaceHook, submitSceneHook, fitCascadesHook, csmFitHook, viewScaleHook, temporalAaHook,
-                          worldFillHook}) {
+                          worldFillHook, hqSwitchHook}) {
             auto s = disableHook(hook);
             if (s != MH_OK && s != MH_ERROR_DISABLED)
                 result = 1500 + s;
@@ -4744,6 +4890,54 @@ extern "C" __declspec(dllexport) DWORD WINAPI SpidyFarWindows(void* percent) {
         return 4402;
     farWindowsPercent = static_cast<uint32_t>(value);
     return 0;
+}
+// HERO VR 0.0.85 WINDOWS (TEST): live.txt window_fix (0 on, 1 off; 4851 otherwise) and window_reach (100-400 percent;
+// 4852 otherwise). Live: the next query takes them.
+extern "C" __declspec(dllexport) DWORD WINAPI SpidyWindowFix(void* v) {
+    const auto value = reinterpret_cast<uintptr_t>(v);
+    if (value > 1)
+        return 4851;
+    wf085::fix = static_cast<uint32_t>(value);
+    return 0;
+}
+extern "C" __declspec(dllexport) DWORD WINAPI SpidyWindowReach(void* v) {
+    const auto value = reinterpret_cast<uintptr_t>(v);
+    if (value < spidy::window_fix085::reachLow || value > spidy::window_fix085::reachHigh)
+        return 4852;
+    wf085::percent = static_cast<uint32_t>(value);
+    return 0;
+}
+// The counts since the last call (the 10 s log line, game_xr.cpp), then starts the next window.
+extern "C" void SpidyWindowFixStats(spidy::window_fix085::Stats* out) {
+    namespace w = spidy::window_fix085;
+    if (!out)
+        return;
+    *out = {};
+    out->fix = wf085::fix.load();
+    out->percent = wf085::percent.load();
+    out->queryReady = farWindowsReady ? 1 : 0;
+    out->switchHooked = wf085::switchHooked ? 1 : 0;
+    for (uint32_t v = 0; v < w::views; ++v) {
+        out->queries[v] = wf085::queries[v].exchange(0);
+        out->writes[v] = wf085::writes[v].exchange(0);
+        out->active[v] = wf085::active[v].exchange(0);
+        out->gameMetres[v] = wf085::floatOf(wf085::gameBits[v].exchange(0));
+    }
+    out->otherViews = wf085::other.exchange(0);
+    out->ourMetres = wf085::floatOf(wf085::oursBits.exchange(0));
+    out->hqOn = wf085::hqOn.exchange(0);
+    out->hqOff = wf085::hqOff.exchange(0);
+    for (uint32_t b = 0; b < w::bands; ++b)
+        out->hqOnBand[b] = wf085::hqOnBand[b].exchange(0);
+    out->hqOnFarthest = wf085::floatOf(wf085::hqOnFarthestBits.exchange(0));
+    const float nearest = wf085::floatOf(wf085::hqOffNearestBits.exchange(0x7f800000u));
+    out->hqOffNearest = std::isfinite(nearest) ? nearest : -1.f;
+    // The next window starts from the views' latest own distances (a region change may lower the game's).
+    float latest = 0.f;
+    for (uint32_t v = 0; v < w::views; ++v)
+        if (w::usable(out->gameMetres[v]) && out->gameMetres[v] > latest)
+            latest = out->gameMetres[v];
+    wf085::largestBits.store(wf085::bitsOf(latest));
 }
 // 0.0.73 LIGHT CHECKS (eye_queries.hpp): 0 off, 1 on (the default); 4470 otherwise. Read when the eyes are made.
 extern "C" __declspec(dllexport) DWORD WINAPI SpidyLightChecksOn(void* on) {

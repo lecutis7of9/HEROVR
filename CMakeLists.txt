@@ -114,7 +114,7 @@ if(NOT HERO_TEST_NUMBER MATCHES "^[0-9]+$")
     set(HERO_TEST_NUMBER "0")
 endif()
 target_compile_definitions(spidy_core PUBLIC SPIDY_TEST_NUMBER="${HERO_TEST_NUMBER}")
-set(HERO_TEST_VERSION "0.0.84" CACHE STRING "Version the test build's start line, notice and wrist name")
+set(HERO_TEST_VERSION "0.0.85" CACHE STRING "Version the test build's start line, notice and wrist name")
 if(NOT HERO_TEST_VERSION MATCHES "^[0-9][0-9.]*$")
     set(HERO_TEST_VERSION "0.0.74")
 endif()
@@ -276,6 +276,9 @@ add_test(NAME cut21 COMMAND spidy_cut21_tests)
 add_executable(spidy_hud084_tests tests/hud084_tests.cpp) # HERO VR 0.0.84 HUD FIX
 target_include_directories(spidy_hud084_tests PRIVATE include)
 add_test(NAME hud084 COMMAND spidy_hud084_tests)
+add_executable(spidy_window_fix085_tests tests/window_fix085_tests.cpp) # HERO VR 0.0.85 WINDOWS
+target_include_directories(spidy_window_fix085_tests PRIVATE include)
+add_test(NAME window_fix085 COMMAND spidy_window_fix085_tests)
 add_executable(spidy_cut9_tests tests/cut9_tests.cpp) # HERO VR 0.0.78 CUT9
 target_include_directories(spidy_cut9_tests PRIVATE include)
 add_test(NAME cut9 COMMAND spidy_cut9_tests)

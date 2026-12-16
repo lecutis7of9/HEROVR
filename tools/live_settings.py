@@ -696,6 +696,12 @@ SETTINGS = {
                    "no restart needed"),
     'hud_frame_size': ((60, 150), 'SpidyHudFrameSize', "HUD FRAME SIZE {} (the in-view HUD frame's size in percent, 60-150, the default "
                  "100) - live, no restart needed"),
+    # HERO VR 0.0.85 WINDOWS (include/spidy/window_fix085.hpp), TEST
+    'window_fix': ((0, 1), 'SpidyWindowFix', "WINDOW FIX {} (0 on, the default: far buildings keep their lit night "
+                   "windows out to window_reach, one distance for the game view and both eyes; 1 off: the game's own "
+                   "distance, as 0.0.83) - live, no restart needed"),
+    'window_reach': ((100, 400), 'SpidyWindowReach', "WINDOW REACH {} (how far lit windows reach, percent of the game's "
+                     "145 m, 100-400, the default 200; higher costs GPU) - live, no restart needed"),
     'boss_damage': ((0, 2), 'SpidyBossDamage', "BOSS DAMAGE {} (the other heroes' own attacks - THOR's lightning, "
                     "IRON MAN's blasts and chest beam, HULK's thunder clap - hurt Sandman and the other bosses while "
                     "you face them; 0 on; 1 off; 2 strong: each hit x4) - live, no restart needed"),
@@ -900,6 +906,7 @@ CHOICE_NAMES = {'hud_hand': ('left', 'right'),
                 'prompt_layer': ('on', 'off'),  # HERO VR 0.0.78 cut21
                 'hud_fix': ('on', 'off'),  # HERO VR 0.0.84 HUD FIX
                 'hud_source': ('auto', 'game', 'head'),  # HERO VR 0.0.84 HUD FIX
+                'window_fix': ('on', 'off'),  # HERO VR 0.0.85 WINDOWS
                 'webline_gesture': ('on', 'off', 'anywhere'),  # HERO VR 0.0.79.1 web-mechanics test
                 'webline_mode': ('grip', 'wrists', 'twohand'),  # 0.0.82 WEBLINE MODES
                 'slingshot': ('on', 'off'),  # 0.0.83 SLINGSHOT
@@ -1202,6 +1209,7 @@ CHOICES = {'hud_hand': {'left': 0, 'right': 1, 'l': 0, 'r': 1, '0': 0, '1': 1},
            'prompt_layer': {'on': 0, 'off': 1, '0': 0, '1': 1},  # HERO VR 0.0.78 cut21
            'hud_fix': {'on': 0, 'off': 1, '0': 0, '1': 1},  # HERO VR 0.0.84 HUD FIX
            'hud_source': {'auto': 0, 'game': 1, 'head': 2, '0': 0, '1': 1, '2': 2},  # HERO VR 0.0.84 HUD FIX
+           'window_fix': {'on': 0, 'off': 1, '0': 0, '1': 1},  # HERO VR 0.0.85 WINDOWS
            'webline_gesture': {'on': 0, 'off': 1, 'anywhere': 2, 'air': 2, '0': 0, '1': 1, '2': 2},  # 0.0.79.1
            'webline_mode': {'grip': 0, 'wrists': 1, 'twohand': 2, 'two_hand': 2, '0': 0, '1': 1, '2': 2},  # 0.0.82 WEBLINE MODES
            'slingshot': {'on': 0, 'off': 1, '0': 0, '1': 1},  # 0.0.83 SLINGSHOT
@@ -1595,6 +1603,7 @@ START_ONLY = START_ONLY + ('boss_gate',)  # HERO VR 0.0.78 cut16: kept between s
 START_ONLY = START_ONLY + ('ui_dump',)  # HERO VR 0.0.78 cut18: kept between sessions
 START_ONLY = START_ONLY + ('prompt_layer',)  # HERO VR 0.0.78 cut21: kept between sessions
 START_ONLY = START_ONLY + ('hud_fix', 'hud_source', 'hud_frame_size')  # HERO VR 0.0.84 HUD FIX: kept between sessions
+START_ONLY = START_ONLY + ('window_fix', 'window_reach')  # HERO VR 0.0.85 WINDOWS: kept between sessions
 START_ONLY = START_ONLY + ('webline_hold_ms',)  # 0.0.82 WEBLINE MODES: WRISTS' hold, kept between sessions
 # The mod's wrist_hud::Control numbers (include/spidy/wrist_hud.hpp) of the settings, and the
 # SpidyHudSettings selector that reads each back.
